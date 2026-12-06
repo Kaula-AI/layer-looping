@@ -116,7 +116,10 @@ def load_stage_c_bench(results_dir: str) -> Dict[str, dict]:
         tag = os.path.basename(p)[len("summary_"):-len(".json")]
         summary = json.load(open(p))
         rows_by_task: Dict[str, List[dict]] = {}
-        for task in list(summary.get("mc", {}).keys()) + (["gsm8k"] if summary.get("gsm8k") else []):
+        tasks = list(summary.get("summaries", {}).keys()) or (
+            list(summary.get("mc", {}).keys()) + (["gsm8k"] if summary.get("gsm8k") else [])
+        )
+        for task in tasks:
             for cand in (f"{task}_{tag}.jsonl", f"{tag}_{task}.jsonl"):
                 jp = os.path.join(bench_dir, cand)
                 if os.path.exists(jp):
@@ -369,12 +372,18 @@ def render_markdown(report: Dict[str, object]) -> str:
         lines.append("|---|---:|---:|---:|---:|")
         for tag, b in report["bench_comparisons"].items():
             s = b["summary"]
-            mc = s.get("mc", {})
-            arc = f"{100*mc['arc_challenge']['acc_norm']:.1f}% ({mc['arc_challenge']['mean_tail_steps']:.2f}st)" if "arc_challenge" in mc else "-"
-            mmlu = f"{100*mc['mmlu']['acc']:.1f}% ({mc['mmlu']['mean_tail_steps']:.2f}st)" if "mmlu" in mc else "-"
-            hs = f"{100*mc['hellaswag']['acc_norm']:.1f}% ({mc['hellaswag']['mean_tail_steps']:.2f}st)" if "hellaswag" in mc else "-"
-            g = s.get("gsm8k")
-            gsm = f"{100*g['acc']:.1f}% ({g['ms_per_tok']:.1f}ms, {g['mean_tail_steps']:.2f}st)" if g else "-"
+            sm = s.get("summaries", {})
+            mc = sm if sm else s.get("mc", {})
+            arc = f"{100*mc['arc_challenge']['acc_norm']:.1f}% ({mc['arc_challenge']['layers_per_answer_token']:.1f}L)" if "arc_challenge" in mc else "-"
+            mmlu = f"{100*mc['mmlu']['acc']:.1f}% ({mc['mmlu']['layers_per_answer_token']:.1f}L)" if "mmlu" in mc else "-"
+            hs = f"{100*mc['hellaswag']['acc_norm']:.1f}% ({mc['hellaswag']['layers_per_answer_token']:.1f}L)" if "hellaswag" in mc else "-"
+            g = sm.get("gsm8k") if sm else s.get("gsm8k")
+            if g:
+                ms = g.get("b1_decode_ms_per_tok", g.get("ms_per_tok", 0.0))
+                lay = g.get("layers_per_gen_token", 0.0)
+                gsm = f"{100*g['acc']:.1f}% ({ms:.1f}ms, {lay:.1f}L)"
+            else:
+                gsm = "-"
             lines.append(f"| `{tag}` | {arc} | {mmlu} | {hs} | {gsm} |")
 
     return "\n".join(lines) + "\n"
