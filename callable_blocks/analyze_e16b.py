@@ -140,7 +140,9 @@ def analyze_e16b(results_dir: str, *, n_boot: int = 10000, seed: int = 42) -> Di
         b8 = dec.get("B8", {}).get("ms_per_tok")
         b1_sp = (lora_b1 / b1) if (lora_b1 and b1) else None
         b8_sp = (lora_b8 / b8) if (lora_b8 and b8) else None
-        train_flops_total = d.get("train_fwd_flops_per_tok", 0.0) * d.get("total_train_tokens", 0) * 3.0
+        tf_raw = d.get("train_fwd_flops_per_tok", 0.0)
+        tf_per_tok = float(tf_raw["total_flops"]) if isinstance(tf_raw, dict) else float(tf_raw)
+        train_flops_total = tf_per_tok * float(d.get("total_train_tokens", 0)) * 3.0
         arm_rows.append({
             "arm": name,
             "arm_type": d["args"]["arm"],
