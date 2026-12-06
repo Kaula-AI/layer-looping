@@ -18,3 +18,6 @@ paper/arxiv-submission.tar.gz
 
 # E15 feature cache (large; regenerate with exit_signals.py cache)
 results/e15/cache
+
+# Large PyTorch checkpoints (adapter_state.pt / train_state.pt)
+*.pt
