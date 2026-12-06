@@ -95,11 +95,11 @@ print(best[1])
 ")
 BEST_HALT_LR=$(${PY} -c "
 import json, glob
-best = min(
-    ((json.load(open(p))['eval']['tune_q_curve']['q_0.5']['nll'], json.load(open(p))['args']['lora_lr'])
-     for p in glob.glob('${OUT}/tune_halt_lr*/results.json')),
-    key=lambda x: x[0]
-)
+def score(p):
+    d = json.load(open(p))
+    q = d['eval']['tune_q_curve']['q_0.5']
+    return (q['nll'] + d['args']['step_penalty'] * q['mean_steps'], d['args']['lora_lr'])
+best = min((score(p) for p in glob.glob('${OUT}/tune_halt_lr*/results.json')), key=lambda x: x[0])
 print(best[1])
 ")
 echo "=== Selected tuning LRs: lora=${BEST_LORA_LR}, halt=${BEST_HALT_LR} ==="
