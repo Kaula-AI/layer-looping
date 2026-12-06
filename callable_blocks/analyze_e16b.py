@@ -117,9 +117,11 @@ def load_stage_c_bench(results_dir: str) -> Dict[str, dict]:
         summary = json.load(open(p))
         rows_by_task: Dict[str, List[dict]] = {}
         for task in list(summary.get("mc", {}).keys()) + (["gsm8k"] if summary.get("gsm8k") else []):
-            jp = os.path.join(bench_dir, f"{tag}_{task}.jsonl")
-            if os.path.exists(jp):
-                rows_by_task[task] = [json.loads(line) for line in open(jp) if line.strip()]
+            for cand in (f"{task}_{tag}.jsonl", f"{tag}_{task}.jsonl"):
+                jp = os.path.join(bench_dir, cand)
+                if os.path.exists(jp):
+                    rows_by_task[task] = [json.loads(line) for line in open(jp) if line.strip()]
+                    break
         out[tag] = {"summary": summary, "rows": rows_by_task}
     return out
 
@@ -410,6 +412,10 @@ def plot_pareto(results_dir: str, out_fig: str) -> None:
         pts = sorted(dc.values(), key=lambda e: e["active_non_readout_flops"])
         if pts:
             ax0.plot([e["active_non_readout_flops"] / 1e9 for e in pts], [e["nll"] for e in pts], "--^", color="#d97706", lw=1.6, ms=5.5, label="DeepSup + hidden-delta")
+        ec = arms["deepsup_delta"]["eval"].get("eval_entropy_curve", {})
+        epts = sorted(ec.values(), key=lambda e: e["active_non_readout_flops"])
+        if epts:
+            ax0.plot([e["active_non_readout_flops"] / 1e9 for e in epts], [e["nll"] for e in epts], ":v", color="#7c3aed", lw=1.6, ms=5.0, label="DeepSup + logit-entropy (ignores V-head cost)")
         pr = arms["deepsup_delta"]["eval"]["primary"]
         b1 = arms["deepsup_delta"]["decode_latency"]["B1"]["ms_per_tok"]
         ax1.scatter([b1], [pr["nll"]], marker="^", s=65, color="#d97706", zorder=5, label="DeepSup + hidden-delta")
