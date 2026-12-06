@@ -1,0 +1,304 @@
+=== [E16b] Environment & GPU check ===
+torch: 2.9.1+cu128 cuda: True gpu: NVIDIA A100-SXM4-80GB vram_gb: 85.1
+transformers: 5.26.0
+=== [SKIP] tune_lora_lr1e-4 (results.json exists) ===
+=== [TRAIN] tune_halt_lr1e-4 (08:22:01 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  36%|███▌      | 695/1951 [00:00<00:00, 6934.10it/s]Loading weights:  71%|███████   | 1389/1951 [00:00<00:00, 5208.86it/s]Loading weights:  99%|█████████▉| 1936/1951 [00:00<00:00, 4989.61it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5192.32it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.01352, "ce": 7.01352, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 4.39}
+{"step": 40, "loss": 3.1813, "ce": 3.1813, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 175.27}
+{"step": 80, "loss": 3.53264, "ce": 1.89591, "expected_steps": 4.9666, "halt_stage": true, "elapsed_sec": 346.41}
+{"step": 99, "loss": 3.32154, "ce": 1.7252, "expected_steps": 4.9315, "halt_stage": true, "elapsed_sec": 427.98}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=tail_halt nll=2.0241 steps=4.99 B1_dec=65.506ms/tok -> /workspace/layer-looping/results/e16b_e2b/tune_halt_lr1e-4/results.json
+=== [SKIP] tune_lora_lr2e-4 (results.json exists) ===
+=== [TRAIN] tune_halt_lr2e-4 (08:33:22 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  36%|███▌      | 696/1951 [00:00<00:00, 6939.87it/s]Loading weights:  71%|███████   | 1390/1951 [00:00<00:00, 5130.57it/s]Loading weights:  99%|█████████▉| 1931/1951 [00:00<00:00, 4901.40it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5103.77it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.01352, "ce": 7.01352, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 4.39}
+{"step": 40, "loss": 3.04622, "ce": 3.04622, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 175.22}
+{"step": 80, "loss": 3.50001, "ce": 1.90685, "expected_steps": 4.8433, "halt_stage": true, "elapsed_sec": 346.4}
+{"step": 99, "loss": 3.23614, "ce": 1.76864, "expected_steps": 4.4744, "halt_stage": true, "elapsed_sec": 427.78}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=tail_halt nll=2.0455 steps=4.73 B1_dec=62.667ms/tok -> /workspace/layer-looping/results/e16b_e2b/tune_halt_lr2e-4/results.json
+=== [TRAIN] tune_lora_lr4e-4 (08:44:43 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  35%|███▍      | 675/1951 [00:00<00:00, 6746.64it/s]Loading weights:  69%|██████▉   | 1350/1951 [00:00<00:00, 4992.50it/s]Loading weights:  96%|█████████▌| 1877/1951 [00:00<00:00, 4883.55it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5038.12it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 1.72348, "ce": 1.72348, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 2.49}
+{"step": 40, "loss": 1.7074, "ce": 1.7074, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 89.11}
+{"step": 79, "loss": 1.92812, "ce": 1.92812, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 173.48}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=lora_control nll=1.9918 steps=5.00 B1_dec=61.49ms/tok -> /workspace/layer-looping/results/e16b_e2b/tune_lora_lr4e-4/results.json
+=== [TRAIN] tune_halt_lr4e-4 (08:49:38 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  35%|███▍      | 678/1951 [00:00<00:00, 6753.21it/s]Loading weights:  69%|██████▉   | 1354/1951 [00:00<00:00, 5080.14it/s]Loading weights:  97%|█████████▋| 1887/1951 [00:00<00:00, 4848.98it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5047.70it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.01352, "ce": 7.01352, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 4.4}
+{"step": 40, "loss": 2.94281, "ce": 2.94281, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 174.94}
+{"step": 80, "loss": 3.43659, "ce": 1.97011, "expected_steps": 4.3801, "halt_stage": true, "elapsed_sec": 346.05}
+{"step": 99, "loss": 3.14356, "ce": 1.81541, "expected_steps": 3.9592, "halt_stage": true, "elapsed_sec": 427.28}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=tail_halt nll=2.1144 steps=4.16 B1_dec=58.384ms/tok -> /workspace/layer-looping/results/e16b_e2b/tune_halt_lr4e-4/results.json
+=== Selected tuning LRs: lora=0.0004, halt=0.0004 ===
+=== [TRAIN] lora_control (09:00:54 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  34%|███▍      | 668/1951 [00:00<00:00, 6678.65it/s]Loading weights:  68%|██████▊   | 1336/1951 [00:00<00:00, 5072.56it/s]Loading weights:  96%|█████████▌| 1867/1951 [00:00<00:00, 4892.69it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5061.17it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 1.85514, "ce": 1.85514, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 2.57}
+{"step": 40, "loss": 1.8241, "ce": 1.8241, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 89.19}
+{"step": 80, "loss": 2.10333, "ce": 2.10333, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 175.74}
+{"step": 120, "loss": 1.99598, "ce": 1.99598, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 262.29}
+{"step": 160, "loss": 1.67434, "ce": 1.67434, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 348.98}
+{"step": 200, "loss": 2.05916, "ce": 2.05916, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 436.51}
+{"step": 240, "loss": 2.00314, "ce": 2.00314, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 524.55}
+{"step": 280, "loss": 1.89105, "ce": 1.89105, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 612.6}
+{"step": 320, "loss": 1.65737, "ce": 1.65737, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 699.21}
+{"step": 360, "loss": 1.94917, "ce": 1.94917, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 785.8}
+{"step": 399, "loss": 1.93646, "ce": 1.93646, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 870.27}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=lora_control nll=1.9886 steps=5.00 B1_dec=62.171ms/tok -> /workspace/layer-looping/results/e16b_e2b/lora_control/results.json
+=== [TRAIN] lora_control_flopmatch (09:17:26 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  34%|███▍      | 665/1951 [00:00<00:00, 6646.96it/s]Loading weights:  68%|██████▊   | 1330/1951 [00:00<00:00, 4820.42it/s]Loading weights:  94%|█████████▍| 1842/1951 [00:00<00:00, 4865.78it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4984.08it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 1.85514, "ce": 1.85514, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 2.36}
+{"step": 40, "loss": 1.83209, "ce": 1.83209, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 88.99}
+{"step": 80, "loss": 2.10416, "ce": 2.10416, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 175.49}
+{"step": 120, "loss": 1.99667, "ce": 1.99667, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 262.06}
+{"step": 160, "loss": 1.67668, "ce": 1.67668, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 348.68}
+{"step": 200, "loss": 2.05953, "ce": 2.05953, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 435.98}
+{"step": 240, "loss": 1.99691, "ce": 1.99691, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 522.42}
+{"step": 280, "loss": 1.88921, "ce": 1.88921, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 609.02}
+{"step": 320, "loss": 1.6536, "ce": 1.6536, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 695.64}
+{"step": 360, "loss": 1.92979, "ce": 1.92979, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 782.24}
+{"step": 400, "loss": 1.80227, "ce": 1.80227, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 869.77}
+{"step": 440, "loss": 1.9087, "ce": 1.9087, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 956.34}
+{"step": 480, "loss": 1.91985, "ce": 1.91985, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1042.86}
+{"step": 520, "loss": 2.04309, "ce": 2.04309, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1129.47}
+{"step": 560, "loss": 1.83377, "ce": 1.83377, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1216.03}
+{"step": 600, "loss": 2.0412, "ce": 2.0412, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1303.45}
+{"step": 640, "loss": 1.55217, "ce": 1.55217, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1390.0}
+{"step": 680, "loss": 1.95535, "ce": 1.95535, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1476.56}
+{"step": 720, "loss": 2.06977, "ce": 2.06977, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1563.09}
+{"step": 759, "loss": 1.96431, "ce": 1.96431, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1647.58}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=lora_control nll=2.0246 steps=5.00 B1_dec=61.569ms/tok -> /workspace/layer-looping/results/e16b_e2b/lora_control_flopmatch/results.json
+=== [TRAIN] uniform_trunc_2 (09:46:56 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  14%|█▍        | 279/1951 [00:00<00:00, 2788.69it/s]Loading weights:  29%|██▊       | 558/1951 [00:00<00:00, 2637.93it/s]Loading weights:  42%|████▏     | 823/1951 [00:00<00:00, 1563.82it/s]Loading weights:  52%|█████▏    | 1014/1951 [00:00<00:00, 1171.40it/s]Loading weights:  59%|█████▉    | 1160/1951 [00:00<00:00, 1058.30it/s]Loading weights:  66%|██████▌   | 1283/1951 [00:01<00:00, 934.79it/s] Loading weights:  76%|███████▋  | 1492/1951 [00:01<00:00, 1168.33it/s]Loading weights:  87%|████████▋ | 1702/1951 [00:01<00:00, 1375.58it/s]Loading weights:  97%|█████████▋| 1897/1951 [00:01<00:00, 1509.71it/s]Loading weights: 100%|██████████| 1951/1951 [00:01<00:00, 1392.83it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 14.09637, "ce": 14.09637, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 1.73}
+{"step": 40, "loss": 4.65783, "ce": 4.65783, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 51.72}
+{"step": 80, "loss": 4.06986, "ce": 4.06986, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 101.68}
+{"step": 120, "loss": 3.54457, "ce": 3.54457, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 151.65}
+{"step": 160, "loss": 2.9294, "ce": 2.9294, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 201.62}
+{"step": 200, "loss": 3.3164, "ce": 3.3164, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 252.11}
+{"step": 240, "loss": 3.25256, "ce": 3.25256, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 302.07}
+{"step": 280, "loss": 3.05552, "ce": 3.05552, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 352.04}
+{"step": 320, "loss": 2.73841, "ce": 2.73841, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 402.01}
+{"step": 360, "loss": 3.12141, "ce": 3.12141, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 451.92}
+{"step": 399, "loss": 3.04247, "ce": 3.04247, "expected_steps": 2.0, "halt_stage": false, "elapsed_sec": 500.57}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=uniform_trunc nll=3.0731 steps=2.00 B1_dec=40.159ms/tok -> /workspace/layer-looping/results/e16b_e2b/uniform_trunc_2/results.json
+=== [TRAIN] uniform_trunc_3 (09:56:51 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  35%|███▌      | 691/1951 [00:00<00:00, 6877.64it/s]Loading weights:  71%|███████   | 1379/1951 [00:00<00:00, 5235.06it/s]Loading weights:  99%|█████████▊| 1926/1951 [00:00<00:00, 5065.08it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5248.16it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.4334, "ce": 7.4334, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 2.01}
+{"step": 40, "loss": 2.64009, "ce": 2.64009, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 64.25}
+{"step": 80, "loss": 2.72928, "ce": 2.72928, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 126.46}
+{"step": 120, "loss": 2.52922, "ce": 2.52922, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 188.72}
+{"step": 160, "loss": 2.11992, "ce": 2.11992, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 250.93}
+{"step": 200, "loss": 2.51405, "ce": 2.51405, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 313.71}
+{"step": 240, "loss": 2.45888, "ce": 2.45888, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 375.94}
+{"step": 280, "loss": 2.32882, "ce": 2.32882, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 438.19}
+{"step": 320, "loss": 2.07645, "ce": 2.07645, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 500.4}
+{"step": 360, "loss": 2.42629, "ce": 2.42629, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 562.59}
+{"step": 399, "loss": 2.40637, "ce": 2.40637, "expected_steps": 3.0, "halt_stage": false, "elapsed_sec": 623.24}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=uniform_trunc nll=2.4054 steps=3.00 B1_dec=47.828ms/tok -> /workspace/layer-looping/results/e16b_e2b/uniform_trunc_3/results.json
+=== [TRAIN] uniform_trunc_4 (10:08:39 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  34%|███▍      | 671/1951 [00:00<00:00, 6665.18it/s]Loading weights:  69%|██████▊   | 1338/1951 [00:00<00:00, 5100.78it/s]Loading weights:  96%|█████████▌| 1870/1951 [00:00<00:00, 4927.42it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5086.03it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 4.46702, "ce": 4.46702, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 2.34}
+{"step": 40, "loss": 2.2002, "ce": 2.2002, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 76.71}
+{"step": 80, "loss": 2.39637, "ce": 2.39637, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 151.17}
+{"step": 120, "loss": 2.23363, "ce": 2.23363, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 225.65}
+{"step": 160, "loss": 1.87343, "ce": 1.87343, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 300.15}
+{"step": 200, "loss": 2.25882, "ce": 2.25882, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 375.57}
+{"step": 240, "loss": 2.20817, "ce": 2.20817, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 450.09}
+{"step": 280, "loss": 2.08842, "ce": 2.08842, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 524.65}
+{"step": 320, "loss": 1.84574, "ce": 1.84574, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 599.15}
+{"step": 360, "loss": 2.17356, "ce": 2.17356, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 673.51}
+{"step": 399, "loss": 2.17267, "ce": 2.17267, "expected_steps": 4.0, "halt_stage": false, "elapsed_sec": 746.17}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=uniform_trunc nll=2.1775 steps=4.00 B1_dec=54.669ms/tok -> /workspace/layer-looping/results/e16b_e2b/uniform_trunc_4/results.json
+=== [TRAIN] deepsup_delta (10:22:41 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  36%|███▋      | 709/1951 [00:00<00:00, 7051.94it/s]Loading weights:  73%|███████▎  | 1415/1951 [00:00<00:00, 5242.54it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5258.49it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.11788, "ce": 7.11788, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 4.45}
+{"step": 40, "loss": 3.1369, "ce": 3.1369, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 174.63}
+{"step": 80, "loss": 3.09278, "ce": 3.09278, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 344.61}
+{"step": 120, "loss": 2.78309, "ce": 2.78309, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 514.94}
+{"step": 160, "loss": 2.32751, "ce": 2.32751, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 685.09}
+{"step": 200, "loss": 2.7036, "ce": 2.7036, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 856.21}
+{"step": 240, "loss": 2.63136, "ce": 2.63136, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1026.25}
+{"step": 280, "loss": 2.48696, "ce": 2.48696, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1196.47}
+{"step": 320, "loss": 2.20849, "ce": 2.20849, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1366.79}
+{"step": 360, "loss": 2.55057, "ce": 2.55057, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1537.25}
+{"step": 399, "loss": 2.50147, "ce": 2.50147, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1703.33}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=deepsup_delta nll=2.0488 steps=5.00 B1_dec=65.079ms/tok -> /workspace/layer-looping/results/e16b_e2b/deepsup_delta/results.json
+=== [TRAIN] tail_halt_p0.10 (10:56:47 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  17%|█▋        | 337/1951 [00:00<00:00, 3278.85it/s]Loading weights:  34%|███▍      | 665/1951 [00:00<00:00, 2168.90it/s]Loading weights:  46%|████▋     | 903/1951 [00:00<00:00, 1125.24it/s]Loading weights:  54%|█████▍    | 1061/1951 [00:01<00:01, 829.38it/s]Loading weights:  60%|██████    | 1176/1951 [00:01<00:00, 810.16it/s]Loading weights:  67%|██████▋   | 1298/1951 [00:01<00:00, 879.67it/s]Loading weights:  81%|████████  | 1571/1951 [00:01<00:00, 1248.44it/s]Loading weights:  96%|█████████▌| 1866/1951 [00:01<00:00, 1620.49it/s]Loading weights: 100%|██████████| 1951/1951 [00:01<00:00, 1290.94it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.11788, "ce": 7.11788, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 4.37}
+{"step": 40, "loss": 3.13025, "ce": 3.13025, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 175.2}
+{"step": 80, "loss": 3.09023, "ce": 3.09023, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 346.34}
+{"step": 120, "loss": 2.78165, "ce": 2.78165, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 517.62}
+{"step": 160, "loss": 2.32666, "ce": 2.32666, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 688.9}
+{"step": 200, "loss": 2.9337, "ce": 2.10908, "expected_steps": 4.9507, "halt_stage": true, "elapsed_sec": 861.13}
+{"step": 240, "loss": 2.8396, "ce": 2.07574, "expected_steps": 4.3788, "halt_stage": true, "elapsed_sec": 1032.49}
+{"step": 280, "loss": 2.68959, "ce": 1.96195, "expected_steps": 4.1538, "halt_stage": true, "elapsed_sec": 1203.78}
+{"step": 320, "loss": 2.40153, "ce": 1.72447, "expected_steps": 3.9545, "halt_stage": true, "elapsed_sec": 1374.97}
+{"step": 360, "loss": 2.74142, "ce": 2.00947, "expected_steps": 4.1127, "halt_stage": true, "elapsed_sec": 1546.26}
+{"step": 399, "loss": 2.71251, "ce": 1.98992, "expected_steps": 4.0856, "halt_stage": true, "elapsed_sec": 1713.19}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=tail_halt nll=2.0438 steps=4.10 B1_dec=58.975ms/tok -> /workspace/layer-looping/results/e16b_e2b/tail_halt_p0.10/results.json
+=== [TRAIN] tail_halt_p0.25 (11:29:58 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  38%|███▊      | 743/1951 [00:00<00:00, 7407.96it/s]Loading weights:  76%|███████▌  | 1484/1951 [00:00<00:00, 5628.82it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5634.61it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.11788, "ce": 7.11788, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 4.38}
+{"step": 40, "loss": 3.13635, "ce": 3.13635, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 175.46}
+{"step": 80, "loss": 3.09126, "ce": 3.09126, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 346.36}
+{"step": 120, "loss": 2.78266, "ce": 2.78266, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 516.86}
+{"step": 160, "loss": 2.32722, "ce": 2.32722, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 688.74}
+{"step": 200, "loss": 3.55875, "ce": 2.23597, "expected_steps": 3.9853, "halt_stage": true, "elapsed_sec": 859.95}
+{"step": 240, "loss": 3.39073, "ce": 2.2002, "expected_steps": 3.4661, "halt_stage": true, "elapsed_sec": 1031.06}
+{"step": 280, "loss": 3.22002, "ce": 2.07636, "expected_steps": 3.3339, "halt_stage": true, "elapsed_sec": 1201.94}
+{"step": 320, "loss": 2.9003, "ce": 1.82822, "expected_steps": 3.1703, "halt_stage": true, "elapsed_sec": 1373.06}
+{"step": 360, "loss": 3.26737, "ce": 2.11329, "expected_steps": 3.3409, "halt_stage": true, "elapsed_sec": 1544.19}
+{"step": 399, "loss": 3.23355, "ce": 2.09922, "expected_steps": 3.287, "halt_stage": true, "elapsed_sec": 1711.17}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=tail_halt nll=2.1522 steps=3.30 B1_dec=52.884ms/tok -> /workspace/layer-looping/results/e16b_e2b/tail_halt_p0.25/results.json
+=== [TRAIN] tail_halt_p0.50 (12:02:44 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  13%|█▎        | 261/1951 [00:00<00:00, 2600.97it/s]Loading weights:  27%|██▋       | 522/1951 [00:00<00:00, 1872.90it/s]Loading weights:  37%|███▋      | 722/1951 [00:00<00:00, 1800.71it/s]Loading weights:  47%|████▋     | 908/1951 [00:00<00:00, 1265.15it/s]Loading weights:  54%|█████▍    | 1053/1951 [00:00<00:00, 1042.94it/s]Loading weights:  60%|██████    | 1171/1951 [00:00<00:00, 970.29it/s] Loading weights:  65%|██████▌   | 1276/1951 [00:01<00:00, 924.22it/s]Loading weights:  75%|███████▍  | 1459/1951 [00:01<00:00, 1129.50it/s]Loading weights:  84%|████████▍ | 1634/1951 [00:01<00:00, 1280.91it/s]Loading weights:  93%|█████████▎| 1806/1951 [00:01<00:00, 1388.50it/s]Loading weights: 100%|██████████| 1951/1951 [00:01<00:00, 1334.41it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.11788, "ce": 7.11788, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 4.36}
+{"step": 40, "loss": 3.13637, "ce": 3.13637, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 175.02}
+{"step": 80, "loss": 3.09299, "ce": 3.09299, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 345.98}
+{"step": 120, "loss": 2.78194, "ce": 2.78194, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 517.03}
+{"step": 160, "loss": 2.32861, "ce": 2.32861, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 687.7}
+{"step": 200, "loss": 4.29986, "ce": 2.57421, "expected_steps": 2.7971, "halt_stage": true, "elapsed_sec": 859.5}
+{"step": 240, "loss": 4.12279, "ce": 2.40697, "expected_steps": 2.7845, "halt_stage": true, "elapsed_sec": 1030.68}
+{"step": 280, "loss": 3.92504, "ce": 2.29224, "expected_steps": 2.6483, "halt_stage": true, "elapsed_sec": 1201.9}
+{"step": 320, "loss": 3.55359, "ce": 2.02569, "expected_steps": 2.5002, "halt_stage": true, "elapsed_sec": 1372.91}
+{"step": 360, "loss": 3.98161, "ce": 2.33959, "expected_steps": 2.6507, "halt_stage": true, "elapsed_sec": 1543.8}
+{"step": 399, "loss": 3.92613, "ce": 2.3173, "expected_steps": 2.5959, "halt_stage": true, "elapsed_sec": 1710.49}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=tail_halt nll=2.3692 steps=2.58 B1_dec=46.487ms/tok -> /workspace/layer-looping/results/e16b_e2b/tail_halt_p0.50/results.json
+=== [TRAIN] callable_tail_p0.25 (12:35:43 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  37%|███▋      | 716/1951 [00:00<00:00, 7153.63it/s]Loading weights:  73%|███████▎  | 1432/1951 [00:00<00:00, 5163.69it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5170.24it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:445: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:446: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 7.11788, "ce": 7.11788, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 7.16}
+{"step": 40, "loss": 5.76289, "ce": 5.76289, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 400.99}
+{"step": 80, "loss": 3.97859, "ce": 3.97859, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 822.05}
+{"step": 120, "loss": 3.42994, "ce": 3.42994, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1274.83}
+{"step": 160, "loss": 2.75704, "ce": 2.75704, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1735.53}
+{"step": 200, "loss": 3.91081, "ce": 2.9369, "expected_steps": 2.5115, "halt_stage": true, "elapsed_sec": 2224.96}
+{"step": 240, "loss": 3.57582, "ce": 2.44385, "expected_steps": 3.1428, "halt_stage": true, "elapsed_sec": 2652.32}
+{"step": 280, "loss": 3.40576, "ce": 2.30646, "expected_steps": 3.0688, "halt_stage": true, "elapsed_sec": 3086.33}
+{"step": 320, "loss": 3.10994, "ce": 2.10571, "expected_steps": 2.8179, "halt_stage": true, "elapsed_sec": 3535.98}
+{"step": 360, "loss": 3.5252, "ce": 2.46136, "expected_steps": 2.8854, "halt_stage": true, "elapsed_sec": 3997.1}
+{"step": 399, "loss": 3.47377, "ce": 2.43653, "expected_steps": 2.8206, "halt_stage": true, "elapsed_sec": 4453.33}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+[DONE] arm=callable_tail nll=2.4276 steps=2.76 B1_dec=48.466ms/tok -> /workspace/layer-looping/results/e16b_e2b/callable_tail_p0.25/results.json
+=== [BENCH] base (13:56:33 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  16%|█▌        | 310/1951 [00:00<00:00, 3006.22it/s]Loading weights:  31%|███▏      | 611/1951 [00:00<00:00, 2088.93it/s]Loading weights:  43%|████▎     | 836/1951 [00:00<00:00, 1469.88it/s]Loading weights:  51%|█████▏    | 1004/1951 [00:00<00:00, 1104.48it/s]Loading weights:  58%|█████▊    | 1133/1951 [00:00<00:00, 915.65it/s] Loading weights:  63%|██████▎   | 1237/1951 [00:01<00:00, 885.09it/s]Loading weights:  73%|███████▎  | 1431/1951 [00:01<00:00, 1104.16it/s]Loading weights:  87%|████████▋ | 1703/1951 [00:01<00:00, 1469.51it/s]Loading weights:  96%|█████████▌| 1875/1951 [00:01<00:00, 1522.13it/s]Loading weights: 100%|██████████| 1951/1951 [00:01<00:00, 1353.37it/s]
+Traceback (most recent call last):
+  File "/workspace/layer-looping/callable_blocks/eval_gemma4_bench.py", line 435, in <module>
+    run_benchmark(parse_args())
+  File "/workspace/layer-looping/callable_blocks/eval_gemma4_bench.py", line 371, in run_benchmark
+    from bench import load_task
+  File "/workspace/layer-looping/bench.py", line 38, in <module>
+    from oracle import GO, make_g
+ModuleNotFoundError: No module named 'oracle'
