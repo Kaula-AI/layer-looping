@@ -394,11 +394,18 @@ def score_chunks(
                         return_step_states=False,
                     )
 
-            # One-batch KV-drift verification (dense hard_halt=False vs sparse hard_halt=True)
+            # One-batch KV-drift verification (dense sparse_exec=False vs sparse_exec=True at identical exit_steps)
             if (not checked_drift) and eval_mode == "normal" and (not shuffle_exits) and delta_tau is None:
                 if model.cfg.arm in ("tail_halt", "callable_tail"):
-                    o_d = model(inp, hard_halt=False, sparse_exec=False, halt_q=halt_q, return_step_states=False)
-                    max_kv_drift = float((o_d["logits"].float() - out["logits"].float()).abs().max().item())
+                    o_d = model(
+                        inp,
+                        hard_halt=True,
+                        sparse_exec=False,
+                        fixed_exit_steps=out["exit_steps"],
+                        return_step_states=False,
+                    )
+                    diff_kv = (o_d["logits"].float() - out["logits"].float()).abs()
+                    max_kv_drift = float(diff_kv.max().item())
                 checked_drift = True
 
         logits = out["logits"].float()
