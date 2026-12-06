@@ -1,0 +1,189 @@
+{
+  "label": "EXPLORATORY SYNTHETIC SMOKE TEST \u2014 NOT A LANGUAGE MODEL BENCHMARK",
+  "args": {
+    "steps": 400,
+    "batch": 24,
+    "seq_len": 56,
+    "d_model": 48,
+    "n_heads": 4,
+    "mlp_dim": 96,
+    "n_blocks": 4,
+    "max_steps": 6,
+    "lr": 0.002,
+    "seed": 0,
+    "out": "callable_blocks/smoke_results.json"
+  },
+  "matched_loop_block_mlp_dim": 512,
+  "arms": {
+    "dense": {
+      "params": 178176,
+      "nll": 0.5767934918403625,
+      "acc": 0.8401400446891785,
+      "scored_mean_steps": 6.0,
+      "all_tok_mean_steps": 6.0,
+      "active_flops_per_scored_tok": 196224.0,
+      "exit_shares_scored": {
+        "step_1": 0.0,
+        "step_2": 0.0,
+        "step_3": 0.0,
+        "step_4": 0.0,
+        "step_5": 0.0,
+        "step_6": 1.0
+      },
+      "batch_max_steps_scored": {
+        "1": 6.0,
+        "4": 6.0,
+        "8": 6.0,
+        "16": 6.0,
+        "32": 6.0
+      },
+      "train_seconds": 13.09,
+      "mean_train_fwd_flops_per_tok": 196224.0
+    },
+    "uniform_loop": {
+      "params": 64272,
+      "nll": 0.5864204168319702,
+      "acc": 0.835472583770752,
+      "scored_mean_steps": 6.0,
+      "all_tok_mean_steps": 6.0,
+      "active_flops_per_scored_tok": 196224.0,
+      "exit_shares_scored": {
+        "step_1": 0.0,
+        "step_2": 0.0,
+        "step_3": 0.0,
+        "step_4": 0.0,
+        "step_5": 0.0,
+        "step_6": 1.0
+      },
+      "batch_max_steps_scored": {
+        "1": 6.0,
+        "4": 6.0,
+        "8": 6.0,
+        "16": 6.0,
+        "32": 6.0
+      },
+      "train_seconds": 18.85,
+      "mean_train_fwd_flops_per_tok": 196224.0
+    },
+    "loop_halt_samewidth": {
+      "params": 64373,
+      "nll": 0.6595601439476013,
+      "acc": 0.8325554132461548,
+      "scored_mean_steps": 4.2018669778296385,
+      "all_tok_mean_steps": 4.612165178571429,
+      "active_flops_per_scored_tok": 150163.32322053675,
+      "exit_shares_scored": {
+        "step_1": 0.0,
+        "step_2": 0.0,
+        "step_3": 0.0,
+        "step_4": 0.7981330221703618,
+        "step_5": 0.20186697782963828,
+        "step_6": 0.0
+      },
+      "batch_max_steps_scored": {
+        "1": 4.2018669778296385,
+        "4": 4.586448598130841,
+        "8": 4.850467289719626,
+        "16": 4.981308411214953,
+        "32": 5.0
+      },
+      "hard_halt": {
+        "nll": 0.6595601439476013,
+        "acc": 0.8325554132461548,
+        "scored_mean_steps": 4.2018669778296385
+      },
+      "train_seconds": 20.76,
+      "mean_train_fwd_flops_per_tok": 196512.0
+    },
+    "loop_halt_sameparam": {
+      "params": 124277,
+      "nll": 2.091277599334717,
+      "acc": 0.27362895011901855,
+      "scored_mean_steps": 4.3763127187864646,
+      "all_tok_mean_steps": 4.6650390625,
+      "active_flops_per_scored_tok": 416818.4737456243,
+      "exit_shares_scored": {
+        "step_1": 0.0,
+        "step_2": 0.0,
+        "step_3": 0.0,
+        "step_4": 0.6236872812135356,
+        "step_5": 0.3763127187864644,
+        "step_6": 0.0
+      },
+      "batch_max_steps_scored": {
+        "1": 4.3763127187864646,
+        "4": 4.873831775700935,
+        "8": 4.985981308411215,
+        "16": 5.0,
+        "32": 5.0
+      },
+      "hard_halt": {
+        "nll": 2.091277599334717,
+        "acc": 0.27362895011901855,
+        "scored_mean_steps": 4.3763127187864646
+      },
+      "train_seconds": 25.03,
+      "mean_train_fwd_flops_per_tok": 555936.0
+    },
+    "callable_blocks": {
+      "params": 123897,
+      "nll": 0.5775057673454285,
+      "acc": 0.8395565748214722,
+      "scored_mean_steps": 3.959743290548425,
+      "all_tok_mean_steps": 4.044224330357143,
+      "active_flops_per_scored_tok": 144682.6137689615,
+      "exit_shares_scored": {
+        "step_1": 0.0,
+        "step_2": 0.0,
+        "step_3": 0.044340723453908985,
+        "step_4": 0.9515752625437572,
+        "step_5": 0.004084014002333722,
+        "step_6": 0.0
+      },
+      "batch_max_steps_scored": {
+        "1": 3.959743290548425,
+        "4": 4.016355140186916,
+        "8": 4.0327102803738315,
+        "16": 4.065420560747664,
+        "32": 4.132075471698113
+      },
+      "hard_halt": {
+        "nll": 0.5775057673454285,
+        "acc": 0.8395565748214722,
+        "scored_mean_steps": 3.959743290548425
+      },
+      "transitions_scored": {
+        "forward_adjacent": 0.06918982850384388,
+        "skip": 0.08909915237532032,
+        "repeat": 0.6723832052040213,
+        "jump_back": 0.1693278139168145,
+        "total_transitions": 5073
+      },
+      "majority_path_scored": [
+        3,
+        1,
+        1,
+        3,
+        3,
+        0
+      ],
+      "agreement_with_majority_scored": 0.38144391586631965,
+      "controls": {
+        "soft_kv": {
+          "majority_path_nll": 0.8095961213111877,
+          "majority_path_acc": 0.8150525093078613,
+          "shuffled_blocks_nll": 0.9869020581245422,
+          "shuffled_blocks_acc": 0.8115519285202026
+        },
+        "hard_halt": {
+          "majority_path_nll": 0.8095961213111877,
+          "majority_path_acc": 0.8150525093078613,
+          "shuffled_blocks_nll": 0.9869020581245422,
+          "shuffled_blocks_acc": 0.8115519285202026
+        }
+      },
+      "train_seconds": 52.81,
+      "mean_train_fwd_flops_per_tok": 324384.0
+    }
+  }
+}
