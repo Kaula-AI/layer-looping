@@ -1,3 +1,4 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 The repository ByteDance/Ouro-1.4B contains custom code which must be executed to correctly load the model. You can inspect the repository content at https://hf.co/ByteDance/Ouro-1.4B .
  You can inspect the repository content at https://hf.co/ByteDance/Ouro-1.4B.
 You can avoid this prompt in future by passing the argument `trust_remote_code=True`.
@@ -5,8 +6,7 @@ You can avoid this prompt in future by passing the argument `trust_remote_code=T
 Do you wish to run the custom code? [y/N] [transformers] You are using a model of type `ouro` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
 /usr/local/lib/python3.12/dist-packages/transformers/configuration_utils.py:723: FutureWarning: `rope_scaling` is deprecated and will be removed in a future version. Set `rope_parameters` instead, with `rope_type` and `rope_theta` included.
   warnings.warn(
-Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]Fetching 2 files: 100%|██████████| 2/2 [00:00<00:00, 793.47it/s]
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]Fetching 2 files: 100%|██████████| 2/2 [00:05<00:00,  2.50s/it]Fetching 2 files: 100%|██████████| 2/2 [00:05<00:00,  2.50s/it]
 4/32
 8/32
 12/32
@@ -15,14 +15,29 @@ Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF
 24/32
 28/32
 32/32
-Traceback (most recent call last):
-  File "/workspace/ll/diagnose_router.py", line 145, in <module>
-    main()
-  File "/usr/local/lib/python3.12/dist-packages/torch/utils/_contextlib.py", line 120, in decorate_context
-    return func(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^
-  File "/workspace/ll/diagnose_router.py", line 90, in main
-    cat = {k: torch.cat(v).float().numpy() for k, v in res.items() if k != "acts"}
-              ^^^^^^^^^^^^
-ValueError: torch.cat(): expected a non-empty list of Tensors
+
+policy                     layers/tok      NLL
+rounds:1                         24.0   3.9576
+rounds:2                         48.0   2.6454
+gate:0.05                        51.6   2.3870
+gate:0.1                         55.5   2.3725
+gate:0.2                         62.6   2.3585
+gate:0.3                         69.6   2.3506
+rounds:3                         72.0   2.3678
+router_sampled                   74.2   2.6048
+router_static_schedule           77.0   2.5422
+router_argmax                    77.8   2.4332
+router_shuffled                  77.8   2.5725
+gate:0.5                         80.5   2.3448
+gate:0.7                         93.8   2.3430
+gate:0.9                         96.0   2.3427
+rounds:4                         96.0   2.3427
+router_decision_agreement_with_majority {"mean": 0.9573109912235963, "min": 0.520588954056696}
+skip_rate_by_round [0.1377484522645813, 0.14538403185076573, 0.47554043458781364, 1.1455278592375368e-05]
+twice_rate_by_round [0.0, 0.0, 0.0, 0.0]
+spearman_layers_vs_base_nll {"router_argmax": -0.23106999420643004, "gate:0.2": 0.4196956840533159, "gate:0.5": 0.31003099015264485}
+round4_gain_mean 0.02512679249048233
+round4_gain_corr_router_layers 0.022047879682015697
+round4_gain_corr_gate0.2_layers 0.08003166000646966
+skip rate by layer: 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.24 0.70 0.00 0.00 0.00 0.00 0.00 0.63 0.48 0.55 0.70 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.02 0.16 0.81 0.71 0.00 0.78 1.00 0.00 0.00 0.17 0.44 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 0.99 0.77 0.00 0.00 0.00 0.00 0.00 0.02 0.01 0.00 0.02 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00
 DIAG_DONE

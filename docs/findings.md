@@ -1,6 +1,6 @@
 # Can a language model choose its own layers, token by token?
 
-*Kāula research note, November 1, 2026; updated November 13, 2026 with Finding 7. Code, data and every number below: [github.com/Kaula-AI/layer-looping](https://github.com/Kaula-AI/layer-looping).*
+*Kāula research note, November 1, 2026. Revised November 30, 2026 to include E15 and audit corrections. [Code and data](https://github.com/Kaula-AI/layer-looping)*
 
 A transformer runs every token through the same fixed stack of layers. We wanted to know whether that has to be so. Could each token take its own path through the network: loop a layer three times, skip the next, revisit an earlier one? Hard tokens would get more depth and easy tokens less.
 
@@ -9,10 +9,11 @@ We tested this on four models, from GPT-2 to a model trained to loop. Benchmarks
 ## Summary
 
 - **In hindsight, per-token paths look very powerful.** If you choose each token's layer edit after seeing the answer, the loss drops by 0.6 to 0.9 nats per token at no extra compute, on every model we tried.
-- **No router could choose those paths in advance.** Linear and MLP routers, interpretability features, raw hidden states, confidence-based self-selection and training-free rules from prior work all failed to beat "no edit" when fitted to a frozen model. A control explains why: picking the best of the same number of random nudges recovers 93–102% of the hindsight gain, and routing whole windows of tokens instead of single tokens doesn't change that.
-- **Per-token compute does pay off when the router is trained with the model.** Ouro-1.4B was pretrained to loop and has a learned exit gate. That gate beats a fixed compute budget on ARC-Easy by +3.6 points at the same compute (paired p < 0.0001) and matches full-compute accuracy elsewhere with 14–33% fewer layers.
+- **The tested policies failed to recover those gains in advance.** Linear and MLP routers, confidence-based self-selection, and training-free rules failed to beat "no edit" on frozen models. At the same number of choices, best-of-many random nudges sized to a layer's own update recovered 93–102% of the hindsight gain. In an additive window screen, estimated gains fell for both real edits and random nudges as windows grew.
+- **Ouro's jointly trained exit gate improves ARC-Easy accuracy.** The gate beats fixed three-round execution by 3.6 percentage points at similar layer cost (72.6 vs 72 layers per token, paired p < 0.0001).
 - **Our finer-grained router lost to that coarse gate.** We trained a per-layer router (skip, run once or run twice at each of Ouro's 96 unrolled layers) for about 10M tokens. It was worse than Ouro's built-in gate on 4 of 5 benchmarks while using more compute. A diagnostic shows why: it gives *less* compute to hard tokens, and per-layer decisions never discovered the cheapest saving, dropping the last round.
-- **Trained properly, a router matches Ouro's gate but can't add loops.** With few structured actions and the exact expected loss, a router recovers Ouro's gate to within 0.001 nats. Offered the option to re-run half a round, it never used it: on average that raises the loss by 0.7–1.0 nats.
+- **Trained properly, a router matches Ouro's gate but can't add loops.** With few structured actions and the exact expected loss, a router recovers Ouro's gate to within 0.001–0.004 nats at 70 layers/token (+0.0010 at the highest compute price). Offered the option to re-run half a round, it never used it: on average that raises the loss by 0.7–1.0 nats.
+- **E15's pre-registered verdict was INCONCLUSIVE.** A gate combining hidden state, confidence, and attention features beat hidden state alone by 0.0027 nats/token when counting layers alone. After charging feature compute, it was worse by 0.0054 nats/token.
 
 ## The idea
 
@@ -30,19 +31,19 @@ The cost of a path is the number of layer applications. The question is whether 
 - **Routers** were trained on held-out-by-chunk data to predict each edit's effect from the current or previous token's internals. We report the best result at matched compute, with 95% bootstrap confidence intervals.
 - **Benchmarks:** ARC-Easy, ARC-Challenge, HellaSwag, MMLU and Winogrande. We used 1,000 items or the full set if smaller, scored like lm-eval-harness (`acc_norm`). Comparisons are paired on identical items, with a bootstrap CI and McNemar's test.
 
-## Finding 1: the hindsight gain is large, and almost none of it is reachable
+## Finding 1: the hindsight gain is large, and the tested routers fail to recover it
 
 ![Hindsight vs router](figures/fig1_hindsight_vs_router.png)
 
-*Blue: loss reduction if each token gets its best single edit, chosen knowing the answer. Orange: the best trained router at zero extra compute. GPT-2 and Qwen3 are pilots that apply each edit to the whole sequence; Gemma-4 E2B and Ouro-1.4B use the exact per-token oracle.*
+*Blue: held-out loss reduction if each token gets its best single edit at zero extra compute, chosen knowing the answer. Orange: the best trained router at zero extra compute (0.001 nats on GPT-2 small; 0.000 on Qwen3-1.7B, Gemma-4 E2B, and Ouro-1.4B). GPT-2 and Qwen3 are pilots that apply each edit to the whole sequence; Gemma-4 E2B and Ouro-1.4B use the exact per-token oracle.*
 
-Three checks say the hindsight gain is mostly selection, not signal (Finding 7 adds a direct control):
+Three checks characterize the hindsight gain. Finding 7 adds a matched random-perturbation control.
 
 - **It isn't numerical noise.** Recomputing Gemma-4 E2B's oracle in float32 gives the same −0.81 nats as bf16 (per-edit correlation 0.9999).
 - **It grows with the number of options.** With multi-edit paths the hindsight gain rises from −0.87 (single edits) to −0.97 (a shared path library) to −1.30 (per-token beam search). That's what picking the best of more lottery tickets looks like.
-- **It sits almost entirely on tokens the model already gets wrong.** On Gemma-4 E2B, 0% of the most confident fifth of tokens are helped, versus 100% of the least confident three fifths.
+- **The absolute gain concentrates on high-loss tokens, though relative gains exist everywhere.** On Gemma-4 E2B, the hindsight gain rises from 0.007 nats in the lowest-loss fifth of tokens (mean base NLL 0.0085, where dropping by the 0.05-nat "helped" threshold is impossible because NLL ≥ 0, yet the oracle cuts 83% of remaining loss) to 2.21 nats in the highest-loss fifth (mean base NLL 6.24).
 
-Every router we tried scored at or below chance at identifying which tokens an edit would help (AUC 0.20–0.52, where 0.5 is chance). That covered ridge and MLP routers, routers reading the current or the previous token, logit-lens and attention features or raw residuals, training-free entropy and norm rules from prior work, and "try a few edits and keep the most confident output." Every one preferred no edit at all when held to the base model's compute.
+None of the tested routers ranked positively which tokens an edit would help (AUC 0.20–0.52, where 0.5 is chance; the lowest values, such as 0.20 on E2B same-token interpretable features, reflect strong anti-correlation—inverted AUC 0.80—when comparing predicted per-program expected ΔNLL against the binary hindsight-minimum indicator min(ΔNLL) < −0.05). That covered ridge and MLP routers, routers reading the current or the previous token, logit-lens and attention features or raw residuals, training-free entropy and norm rules from prior work, and "try a few edits and keep the most confident output." Every one preferred no edit at all when held to the base model's compute.
 
 ## Finding 2: a standard model won't learn to use a loop from light fine-tuning
 
@@ -56,7 +57,7 @@ Ouro-1.4B (ByteDance) runs its 24 layers four times and was pretrained on 7.7T t
 
 *Blue: Ouro's own gate (threshold 0.2) minus a fixed 3 rounds for every token. Orange: our trained per-layer router (Ouro's weights frozen) minus Ouro's gate. Numbers in parentheses are layers per answer token. Paired 95% CIs over 1,000 items.*
 
-- **ARC-Easy:** the gate beats fixed 3 rounds by **+3.6 points [+2.2, +5.0], p < 0.0001**, at the same compute (73 vs 72 layers).
+- **ARC-Easy.** The gate beats fixed three-round execution by **3.6 percentage points [2.2, 5.0], p < 0.0001**, at 72.6 vs 72 layers per token.
 - **HellaSwag:** it matches fixed rounds while using 66 instead of 72 layers.
 - **MMLU:** it gains +2.4 points, but uses 80 layers to the baseline's 72, so this one isn't matched compute.
 - **Across all five tasks:** it stays within 0.1–0.4 points of full 96-layer accuracy.
@@ -100,16 +101,16 @@ The diagnostic pointed to the training method, so we rebuilt the router around i
 - **The exact expected loss:** with Ouro frozen, every option's per-token loss is a fixed number, so the objective is exact. No sampling and no straight-through gradients.
 - **A warm start:** the router starts as Ouro's own gate, at three compute prices, against a stop-only control trained the same way.
 
-On held-out FineWeb-Edu, all three land on Ouro's gate curve to within 0.001 nats (at 70 layers per token: 2.3372 vs the gate's 2.3362). The per-layer router was about 0.09 nats worse at the same compute, so the training method was the problem. But the router does not beat the gate. Retraining for 12M tokens recovers what Ouro learned over 7.7T, and the stop-only control comes out identical.
+On held-out FineWeb-Edu, the three compute prices land within 0.001–0.004 nats of Ouro's gate at 70 layers per token (2.3372, 2.3389, and 2.3399 vs. the gate's 2.3362; the highest-price variant matches to 0.0010 nats). The per-layer router was about 0.09 nats worse at the same compute, so the training method was the problem. But the router does not beat the gate. Retraining for 12M tokens recovers what Ouro learned over 7.7T, and the stop-only control comes out identical.
 
 The router drove the "re-run half a round" option from 0.25% down to 0.01% of tokens. A direct check shows why:
 
 - **On average, re-running half a round raises a token's loss** by 0.99, 0.93, 0.73 and 0.68 nats after rounds 1 to 4.
-- **It helps 16–20% of tokens,** by about 0.13 nats each. But those tokens can only be picked out in hindsight, the same lottery as Finding 1.
+- **It helps 16–20% of tokens,** reducing loss by about 0.65–0.75 nats per helped token (0.12–0.13 nats averaged unconditionally across all tokens). But those tokens can only be picked out in hindsight, the same lottery as Finding 1.
 
 Ouro only benefits from the loop it was trained on, whole rounds, and even a whole fifth round added nothing on the benchmarks.
 
-## Finding 7: random noise matches the hindsight gain, and coarser routing doesn't change that
+## Finding 7: matched random edits recover most of the hindsight gain
 
 Finding 1 argued that the hindsight gain is mostly selection. We tested that directly, with a rule fixed before running ([E13](../EXPERIMENTS.md)). For every token we replaced each layer edit with a random nudge to the token's input to one layer, the size of that layer's own update, and took the best of the same number of nudges in hindsight.
 
@@ -118,21 +119,28 @@ Finding 1 argued that the hindsight gain is mostly selection. We tested that dir
 *Left: hindsight gain against the number of options per token, for real layer edits (solid) and random nudges (dashed). Right: the same when a window of consecutive tokens must share one choice. 4,088 held-out positions per model.*
 
 - **Noise keeps pace with real edits.** At the full option set, random nudges recover **102%** of the real gain on Gemma-4 E2B (0.823 vs 0.806 nats per token) and **93%** on Ouro-1.4B (0.573 vs 0.617). The two curves rise together from 1 option to all of them.
-- **What's left over is small.** Ouro keeps +0.044 nats [+0.023, +0.067] that noise doesn't explain, about 7% of its hindsight gain. That's the most any router could hope to find there. E2B keeps nothing.
-- **Noise size matters.** At half the size, noise recovers 92% on E2B but only 59% on Ouro. The accurate claim is that random nudges *the size of a layer's own update* match layer edits.
+- **Ouro retains a small advantage over this control.** Real edits beat random nudges by 0.044 nats/token (95% CI 0.023–0.067). On E2B, the difference was −0.017 nats/token (95% CI −0.034 to 0.000, rounded). These differences describe the tested control. How much a learned router could recover remains open.
+- **Noise size matters.** At half the size, noise recovers 92% on E2B and 59% on Ouro.
 
-[Library of Layers](https://arxiv.org/abs/2611.03526), published the same week, routes windows of tokens rather than single tokens and reports that per-token routing was unstable to train. So we asked whether a frozen model's hindsight gain survives when neighbouring tokens must share one choice ([E13b](../EXPERIMENTS.md)). It doesn't. The gain falls about 3× by windows of 8 tokens and 10× by 32, for real edits and noise alike, and is gone at one choice per 512-token chunk. E2B keeps a small edge over noise at 8–32 tokens (+0.02 to +0.04 nats). That's an upper bound: the screen adds up single-token effects and ignores how edits inside a window interact. Ouro keeps none.
+Inspired by Library of Layers, which routes windows of tokens, E13b estimated what happens when neighbouring tokens must share one choice. The estimated gain falls about threefold at 8 tokens and roughly an order of magnitude at 32, for real edits and noise alike. It is near zero at one choice per 512-token chunk. Real edits beat noise by 0.018–0.038 nats/token on E2B at 8 and 32 tokens. On Ouro they beat noise by 0.007 nats/token at 8 tokens (95% CI 0.002–0.013), and the comparison at 32 was unresolved. The screen sums isolated token effects and leaves interactions among jointly edited tokens unmeasured. [Library of Layers](https://arxiv.org/abs/2611.03526) · [E13b](../EXPERIMENTS.md#e13b-window-level-selection-screen-run-2026-11-09-cpu-from-e13s-saved-files)
+
+## E15: what should an exit gate read?
+
+We fit exit gates on frozen Ouro-1.4B and scored them on 128 held-out FineWeb-Edu chunks (130,944 tokens). The pre-registered primary metric averaged next-token loss over nine budgets from 50 to 90 layer applications per token.
+
+**Verdict: INCONCLUSIVE.** The attention and confidence comparisons did not satisfy their pre-registered improvement rules. The combined gate improved on hidden state alone by **0.0027 nats/token** before charging feature compute (95% CI for the loss difference −0.0030 to −0.0024). That difference fell outside the ±0.0017 equivalence band, so the rule for hidden-state sufficiency also failed.
+
+In the pre-specified secondary comparison (after fixing a post-run compute-charging bug on source-layer counts and forced-exit round 4; see SPEC.md), the combined gate was **worse by 0.0054 nats/token** (95% CI 0.0050–0.0058) after charging 1.96 layer-equivalents for each extra vocabulary readout and 0.020 per attention-tracked layer on decision rounds 1–3. The estimates come from the model configuration. All four rounds ran to collect features and losses, and the analysis scored the loss at the selected exit. The confidence-only gate ended on its learning-rate grid boundary. Gates trained jointly with alternative signals remain an open question. [Frozen spec](../SPEC.md) · [Generated report](../results/e15/REPORT.md)
 
 ## What we take from this
 
-1. **Per-token compute allocation is real, but it has to be learned jointly with the model.** Fitting a router to a frozen network finds nothing; a gate trained alongside the network finds benchmark-level gains.
-2. **The useful granularity so far is coarse.** "How many rounds" beat "which layer, how many times," even though the second strictly contains the first. More options made the hindsight gain bigger and the learned policy worse: the per-layer router never discovered the coordinated "stop after round 3" that the gate gets for free. Coarseness alone isn't the fix, though: routing windows of tokens in a frozen model finds nothing either (Finding 7).
-3. **Hindsight oracles mislead here.** A per-token oracle over many edits measures how often *some* perturbation happens to favor the right token: random nudges of the same size score 93–102% as well. Report it next to a noise control, and don't read it as reachable headroom.
-4. **A router can only spend computation the model already knows how to use.** It can choose how much of the model's trained recurrence each token gets, and Ouro's gate already does that near-optimally. New kinds of looping have to be trained into the model itself.
+1. **Ouro's jointly trained gate improved ARC-Easy at similar layer cost.** The tested frozen-model routers failed to recover the hindsight gains from individual layer edits.
+2. **Ouro's round-level gate beat our finer policy on four of five benchmarks.** The finer router rarely discovered the coordinated decision to drop the last round. The additive window screen found small estimated gains at longer windows.
+3. **The size of a hindsight gain depends on the options available.** In E13, matched random perturbations recovered 93–102% of the real-edit gain. A learned policy needs its own held-out evaluation.
 
 ## Open questions
 
-- **Recurrence the model is trained to use.** Since routers can't unlock loops a model never learned, the next step is to train recurrence in: for example, a recurrent state carried from one token's late layers into the next token's middle layers, retrofitted into a pretrained LLM. Library of Layers suggests two ingredients our LoRA attempt (Finding 2) lacked: a small learned scale and bias per application, so a repeated layer knows which pass it is on, and growing the number of loops during training.
+- **Jointly trained layer choice.** Can a model trained to choose which block runs next outperform a model trained only to choose when to stop, at the same compute? This would test a different setting from the frozen-model routers and E15.
 - **Does any of this hold at larger scale?** The next target is a loop-converted Qwen3-8B (LoopUS, arXiv 2605.11011), whose built-in halting is decided per sequence rather than per token.
 
 ## Limitations
@@ -140,14 +148,14 @@ Finding 1 argued that the hindsight gain is mostly selection. We tested that dir
 - **Small models:** 1.4B to 2B parameters for the main results. The 20k-token oracles are quick runs.
 - **Small training budget:** our router trained on about 10M tokens; Ouro's gate trained over 7.7T.
 - **Benchmark scoring:** each answer token follows its path against the other tokens' normal-pass K/V. That is exact for its own prediction, and it's the same accounting as Ouro's own early-exit evaluation, but it isn't a deployed decoding loop.
-- **No wall-clock speedups.** Compute is counted in layer applications.
+- **Compute accounting:** we count layer applications and estimate E15 feature costs. These experiments did not measure deployed decoding latency.
 
 ## Reproduce
 
 All results are in `results/`; the experiment log is `EXPERIMENTS.md`.
 
 ```bash
-python -m pytest -q tests                                               # 36 CPU exactness tests
+python -m pytest -q tests                                               # 114 CPU tests
 python oracle.py --model ByteDance/Ouro-1.4B --n_tokens 20000 --out ouro_quick && python probe.py --path ouro_quick/oracle.npz --out_dir ouro_quick
 python bench.py --model ByteDance/Ouro-1.4B --policies base rounds:3 gate:0.2 --out bench   # benchmarks
 python routed_ouro.py --variant router --no_lora --target_layers 72 --out r5/router72_frozen  # our router

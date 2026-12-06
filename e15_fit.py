@@ -16,7 +16,7 @@ import time
 import numpy as np
 import torch
 
-from exit_signals import ARMS, SMALL_ARMS, Gate, decide, expected_objective, transform
+from exit_signals import ARMS, SMALL_ARMS, SRC_LAYERS, Gate, decide, expected_objective, transform
 
 N_LAYERS, R = 24, 4
 BUDGETS = list(range(50, 91, 5))  # layers per token; the primary metric averages over these
@@ -27,7 +27,7 @@ LR_B = (1e-3, 1e-2, 1e-1)  # bias learning rates (extended at the edges like LR_
 LEARNED = ("hidden", "hidden_warm", "own", "hidden_own", "attn_own", "layers_own", "src_own", "srcperm_own", "all",
            "pos")
 READOUT_ARMS = ("own", "hidden_own", "attn_own", "layers_own", "src_own", "srcperm_own", "all", "kl_rule")
-ATTN_ARMS = ("attn_own", "src_own", "srcperm_own", "all")
+ATTN_LAYERS = {"attn_own": N_LAYERS, "all": N_LAYERS, "src_own": len(SRC_LAYERS), "srcperm_own": len(SRC_LAYERS)}
 BLOCK = 8  # chunks per training block
 MINIBATCH = 4096  # tokens per optimizer step
 EPOCHS, PATIENCE = 8, 2
@@ -123,13 +123,17 @@ def raw_own(D, c0, c1):
 
 def cost_fn(arm, c_lm, c_att):
     """Charged per-token cost in layer-equivalents: readout arms pay a full-vocabulary readout for every round
-    passed before the exit round; attention arms pay the explicit attention-probability overhead every round."""
+    passed before the exit round; attention arms pay explicit attention-probability overhead only on layers that
+    compute attention features (all N_LAYERS for attn_own/all, len(SRC_LAYERS) for src_own/srcperm_own) and only
+    on decision rounds 1..R-1 (round R is a forced exit with no gate evaluation)."""
+    n_att = ATTN_LAYERS.get(arm, 0)
+
     def layers_of(rr):
         L = N_LAYERS * (rr + 1).float()
         if arm in READOUT_ARMS:
             L = L + c_lm * rr.float()
-        if arm in ATTN_ARMS:
-            L = L + c_att * N_LAYERS * (rr + 1).float()
+        if n_att:
+            L = L + c_att * n_att * (rr + 1).clamp_max(R - 1).float()
         return L
     return layers_of
 

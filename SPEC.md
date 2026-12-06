@@ -92,4 +92,4 @@ python e15_fit.py report --cache results/e15/cache --out results/e15   # writes 
 
 ### Amendments
 
-None.
+- **2026-11-30 (post-run secondary `cost_fn` bugfix).** Fixed two accounting bugs in `e15_fit.cost_fn` (secondary compute-charged analysis only; primary pre-registered metric and verdict are untouched): (1) `src_own` and `srcperm_own` now charge explicit attention-probability overhead on `len(SRC_LAYERS) = 4` layers rather than all `N_LAYERS = 24` layers, and (2) attention-probability overhead is charged only on decision rounds `1..R-1` (round `R = 4` is a forced exit with no gate evaluation). Recomputed `results/e15/REPORT.md` and `results/e15/results.json` from the cached evaluation split.

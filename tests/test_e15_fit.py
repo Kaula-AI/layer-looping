@@ -42,10 +42,14 @@ def test_kl_rule_matching_and_charges():
     for B in (60, 80):
         rr = match_budget(lambda s: kl_rounds(own, 0.1, math.exp(-s)), -5.0, 25.0, B, U)
         assert rr is not None and abs(N_LAYERS * (rr + 1).float().mean().item() - B) < 0.5
-    rr = torch.tensor([0, 1, 3])
-    assert torch.allclose(cost_fn("hidden", 2.0, 0.05)(rr), torch.tensor([24.0, 48.0, 96.0]))
-    assert torch.allclose(cost_fn("own", 2.0, 0.05)(rr), torch.tensor([24.0, 50.0, 102.0]))
-    assert torch.allclose(cost_fn("src_own", 2.0, 0.05)(rr), torch.tensor([24 + 1.2, 50 + 2.4, 102 + 4.8]))
+    rr = torch.tensor([0, 1, 2, 3])
+    assert torch.allclose(cost_fn("hidden", 2.0, 0.05)(rr), torch.tensor([24.0, 48.0, 72.0, 96.0]))
+    assert torch.allclose(cost_fn("own", 2.0, 0.05)(rr), torch.tensor([24.0, 50.0, 76.0, 102.0]))
+    # src_own pays attention overhead on len(SRC_LAYERS)=4 layers and decision rounds 1..3 (not forced round 4)
+    assert torch.allclose(cost_fn("src_own", 2.0, 0.05)(rr), torch.tensor([24 + 0.2, 50 + 0.4, 76 + 0.6, 102 + 0.6]))
+    # attn_own and all pay attention overhead on all 24 layers for decision rounds 1..3 (not forced round 4)
+    assert torch.allclose(cost_fn("attn_own", 2.0, 0.05)(rr), torch.tensor([24 + 1.2, 50 + 2.4, 76 + 3.6, 102 + 3.6]))
+    assert torch.allclose(cost_fn("all", 2.0, 0.05)(rr), torch.tensor([24 + 1.2, 50 + 2.4, 76 + 3.6, 102 + 3.6]))
     # charged matching hits the charged budget
     rr = match_budget(gate_rounds(PDF), 0.0, 1.0 + 1e-6, 70, U, layers_of=cost_fn("all", 2.0, 0.05))
     assert abs(cost_fn("all", 2.0, 0.05)(rr).mean().item() - 70) < 0.6

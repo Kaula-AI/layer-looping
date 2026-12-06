@@ -13,9 +13,10 @@ Tyler Gee · [Kāula](https://kaula.ai)
 ---
 
 > **Findings so far** ([full write-up](docs/findings.md)):
-> - In hindsight, the best per-token layer edit cuts loss by 0.6–0.9 nats per token on every model tested, but no router fitted to a frozen model captures any of it. It is selection after seeing the answer: the best of as many random nudges of the same size recovers 93–102% of it, and routing whole windows of tokens erases both.
-> - A router trained *with* the model works. Ouro-1.4B's built-in exit gate beats fixed compute on ARC-Easy by +3.6 points at equal compute (paired p < 0.0001).
-> - Our finer per-layer skip/once/twice router, trained on about 10M tokens, loses to that coarse gate on 4 of 5 benchmarks.
+> - In hindsight, the best per-token layer edit cuts held-out loss by 0.60–0.91 nats per token at zero extra compute across the models tested, but the tested frozen-model routers and heuristics fail to beat no edit. In a matched best-of-N control, random perturbations sized to a layer's own update recover 93–102% of the hindsight gain, and estimated gains shrink sharply for both real edits and noise as windows grow.
+> - A router trained *with* the model works. Ouro-1.4B's built-in exit gate beats fixed three-round execution on ARC-Easy by +3.6 points at similar layer cost (72.6 vs 72 layers/token, paired p < 0.0001).
+> - Our finer per-layer skip/once/twice router, trained on about 10M tokens with Ouro frozen, loses to that coarse gate on 4 of 5 benchmarks; an exact expected-loss structured round router recovers the gate (within 0.001–0.004 nats at 70 layers/token) but declines an offered extra half-round.
+> - Our pre-registered exit-signal screen on frozen Ouro-1.4B ([E15](SPEC.md), [report](results/e15/REPORT.md)) returned **INCONCLUSIVE**: combining hidden state, confidence, and attention beat hidden state alone by 0.0027 nats/token when counting layers alone, but was worse by 0.0054 nats/token after charging estimated feature compute.
 >
 > The paper in `paper/` (`make` builds `paper.pdf`, `make arxiv` builds the arXiv bundle) reports these results.
 
