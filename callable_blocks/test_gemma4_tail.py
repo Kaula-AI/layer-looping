@@ -248,10 +248,12 @@ def test_generate_greedy_edge_cases_and_early_break():
     assert torch.equal(g_batch["generated_ids"][0], g_a["generated_ids"][0])
     assert torch.equal(g_batch["generated_ids"][1], g_b["generated_ids"][0])
 
-    # eos_token_id early stop
+    # eos_token_id early stop (stops at the first occurrence of eos_tok)
     eos_tok = int(g_a["generated_ids"][0, 1].item())
+    first_hit = int((g_a["generated_ids"][0] == eos_tok).nonzero(as_tuple=False)[0].item()) + 1
     g_eos = wrapped2.generate_greedy(seq_a, max_new_tokens=10, eos_token_id=eos_tok, sparse_exec=True)
-    assert g_eos["generated_ids"].shape[1] == 2
+    assert g_eos["generated_ids"].shape[1] == first_hit
+    assert int(g_eos["generated_ids"][0, -1].item()) == eos_tok
 
 
 def test_memory_safe_stop_loss_parity_vram_bound_and_branches():
