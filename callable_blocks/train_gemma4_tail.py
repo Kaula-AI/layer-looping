@@ -36,6 +36,7 @@ from callable_blocks.gemma4_tail import (  # noqa: E402
     TailConfig,
     count_params_breakdown,
     estimate_gemma4_tail_flops_per_token,
+    load_gemma4_text_causal_lm,
     memory_safe_stop_loss,
     tail_route_telemetry,
 )
@@ -556,13 +557,11 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
         )
         n_blocks = args.n_blocks if args.n_blocks > 0 else 3
     else:
-        from transformers import AutoTokenizer, Gemma4ForCausalLM
+        from transformers import AutoTokenizer
         dt_map = {"bfloat16": torch.bfloat16, "float32": torch.float32}
         tok = AutoTokenizer.from_pretrained(args.model)
-        base_model = Gemma4ForCausalLM.from_pretrained(
-            args.model,
-            torch_dtype=dt_map[args.dtype],
-            attn_implementation="sdpa",
+        base_model = load_gemma4_text_causal_lm(
+            args.model, dtype=dt_map[args.dtype], attn_implementation="sdpa",
         ).to(device)
         tr_chunks, tu_chunks, ev_chunks = build_text_splits(
             tok,

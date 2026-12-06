@@ -56,6 +56,34 @@ def _master_param_dtype(base_dtype: torch.dtype) -> torch.dtype:
     return torch.float64 if base_dtype == torch.float64 else torch.float32
 
 
+def load_gemma4_text_causal_lm(
+    model_name_or_path: str,
+    dtype: torch.dtype = torch.bfloat16,
+    attn_implementation: str = "sdpa",
+) -> nn.Module:
+    """Load real pretrained Gemma-4 checkpoints (including multimodal Gemma4ForConditionalGeneration
+    such as google/gemma-4-E2B / E4B) as a clean text-only Gemma4ForCausalLM with ZERO missing keys.
+
+    Drops vision/audio towers to save VRAM and sets `_attn_implementation` on the text model only
+    (since Gemma4AudioModel does not support SDPA).
+    """
+    from transformers import AutoModelForCausalLM, Gemma4ForCausalLM
+
+    loaded = AutoModelForCausalLM.from_pretrained(model_name_or_path, dtype=dtype)
+    if hasattr(loaded.model, "language_model"):
+        tcfg = loaded.config.text_config
+        tcfg._attn_implementation = attn_implementation
+        loaded.model.language_model.config._attn_implementation = attn_implementation
+        with torch.device("meta"):
+            text_lm = Gemma4ForCausalLM(tcfg)
+        text_lm.model = loaded.model.language_model
+        text_lm.lm_head = loaded.lm_head
+        del loaded
+        return text_lm
+    loaded.config._attn_implementation = attn_implementation
+    return loaded
+
+
 class LoRALinear(nn.Module):
     """Identity-initialized LoRA wrapper around a frozen nn.Linear (B=0 -> exact zero delta at init).
     Trainable parameters live in fp32 (or fp64 if base is fp64) to avoid bf16 AdamW underflow."""

@@ -79,3 +79,11 @@ Running on **1× H100 80GB SXM/PCIe** (~$2.50–$3.20/hr on RunPod/Lambda) or **
 | **Total Phase 1 Pilot** | Complete `E2B` decision study (seed 0) | **~3.0–4.0 h** | **~$9–$13** |
 
 *(Additional multi-seed confirmation on the winning Pareto points + `E4B` Phase 2 would be quoted separately only after Phase 1 clears its Go gate. Pod will be terminated immediately after syncing atomic artifacts.)*
+
+---
+
+## Amendments
+
+- **2026-12-06 (pre-training Day-1 Gate & balance adjustment):**
+  1. `google/gemma-4-E2B` is a multimodal checkpoint (`Gemma4ForConditionalGeneration`) whose `Gemma4AudioModel` does not accept `attn_implementation="sdpa"`; added `load_gemma4_text_causal_lm()` unwrapping `model.language_model` + `lm_head` with `sdpa` enabled on text layers (`1951/1951` keys loaded, real text NLL `1.1942`, step-0 identity diff `0.00e+00`, `tail_layer_scalars` in `[0.161, 0.879]`, `store_kv_layers = [(13, sliding), (14, full)]`).
+  2. Sized Phase 1 pod run (`NVIDIA A100-SXM4-80GB`, `$2.19/hr`, existing account balance `$10.62`) to fit cleanly within `~$7` (~3.2 h): Stage A = `80` steps (1.3M tokens), Stage B = `400` steps (6.55M tokens, plus `760`-step FLOP-matched `lora_control`), primary `callable_tail` at `step_penalty=0.015`, and Stage C = 500 items per MC task + 150 GSM8K problems. No training data or eval splits were read before this amendment.

@@ -29,6 +29,7 @@ from callable_blocks.gemma4_tail import (  # noqa: E402
     Gemma4AdaptiveTail,
     TailConfig,
     estimate_gemma4_tail_flops_per_token,
+    load_gemma4_text_causal_lm,
 )
 from callable_blocks.train_gemma4_tail import (  # noqa: E402
     atomic_json_dump,
@@ -331,11 +332,11 @@ def run_benchmark(args: argparse.Namespace) -> Dict[str, object]:
         tok = _TinyTok()
         encode_fn = lambda s, add_bos=True: tok.encode(s, add_special_tokens=add_bos)
     else:
-        from transformers import AutoTokenizer, Gemma4ForCausalLM
+        from transformers import AutoTokenizer
         dt_map = {"bfloat16": torch.bfloat16, "float32": torch.float32}
         tok = AutoTokenizer.from_pretrained(args.model)
-        base_model = Gemma4ForCausalLM.from_pretrained(
-            args.model, torch_dtype=dt_map[args.dtype], attn_implementation="sdpa",
+        base_model = load_gemma4_text_causal_lm(
+            args.model, dtype=dt_map[args.dtype], attn_implementation="sdpa",
         ).to(device)
         encode_fn = lambda s, add_bos=True: tok.encode(s, add_special_tokens=add_bos)
 
