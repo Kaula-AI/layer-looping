@@ -1,6 +1,6 @@
 # E16b Pre-Registration: Zero-KV-Mismatch Adaptive & Callable Tails on Gemma-4 E2B
 
-*Status: **DRAFT (2026-12-06)** — ready to freeze (SHA-256 committed) once Tyler approves the GPU budget below. No paid GPU compute has been spent.*
+*Status: **FROZEN (2026-12-06)** — Tyler approved RunPod Phase 1 execution (~$9–$13 on 1× H100/A100 80GB). Amendments after this commit go in an **Amendments** section below.*
 
 ---
 
