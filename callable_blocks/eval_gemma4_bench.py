@@ -240,6 +240,10 @@ def eval_gsm8k_generation(
                                   eval_mode=eval_mode, majority_path=majority_path)
         _sync(device)
 
+    def _gsm8k_stop(gen_id_buf: List[int]) -> bool:
+        tail_txt = tokenizer.decode(gen_id_buf[-24:], skip_special_tokens=True)
+        return ("\n\nQuestion:" in tail_txt) or ("\nQuestion:" in tail_txt)
+
     total_sec = 0.0
     total_toks = 0
     for idx, (prompt, gold_num) in enumerate(problems):
@@ -249,6 +253,7 @@ def eval_gsm8k_generation(
         gen = model.generate_greedy(
             ids, max_new_tokens=max_new_tokens, eos_token_id=eos_id,
             halt_q=halt_q, sparse_exec=True, eval_mode=eval_mode, majority_path=majority_path,
+            stop_fn=_gsm8k_stop, stop_check_every=4,
         )
         _sync(device)
         dt = time.perf_counter() - t0

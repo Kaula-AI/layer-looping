@@ -25,7 +25,7 @@ from collections import UserDict
 from dataclasses import dataclass
 import math
 import time
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -958,6 +958,8 @@ class Gemma4AdaptiveTail(nn.Module):
         sparse_exec: bool = True,
         eval_mode: str = "normal",
         majority_path: Optional[List[int]] = None,
+        stop_fn: Optional[Callable[[List[int]], bool]] = None,
+        stop_check_every: int = 4,
     ) -> Dict[str, object]:
         """Autoregressive greedy decoding using DynamicCache for Prelude and true early-exit sparse tail.
 
@@ -1009,10 +1011,14 @@ class Gemma4AdaptiveTail(nn.Module):
         gen_exit_steps = [out["exit_steps"][:, -1:]]  # type: ignore
         gen_block_choices = [out["block_choices"][:, -1:, :]] if "block_choices" in out else []  # type: ignore
         total_tail_toks = int(out["tail_tokens_executed"])  # type: ignore
+        gen_id_buf: List[int] = [int(next_tok[0, 0].item())] if (stop_fn is not None and B == 1) else []
 
-        for _ in range(max_new_tokens - 1):
+        for step_i in range(max_new_tokens - 1):
             if eos_token_id is not None and finished.all():
                 break
+            if stop_fn is not None and B == 1 and (len(gen_id_buf) % max(1, stop_check_every) == 0):
+                if stop_fn(gen_id_buf):
+                    break
             if cur_attn_mask is not None:
                 cur_attn_mask = torch.cat(
                     [cur_attn_mask, torch.ones((B, 1), dtype=cur_attn_mask.dtype, device=device)], dim=1
@@ -1035,6 +1041,8 @@ class Gemma4AdaptiveTail(nn.Module):
                 next_tok = torch.where(finished.unsqueeze(-1), torch.full_like(next_tok, eos_token_id), next_tok)
                 finished = finished | (next_tok[:, 0] == eos_token_id)
             gen_tokens.append(next_tok)
+            if stop_fn is not None and B == 1:
+                gen_id_buf.append(int(next_tok[0, 0].item()))
             gen_exit_steps.append(out["exit_steps"])  # type: ignore
             if "block_choices" in out:
                 gen_block_choices.append(out["block_choices"])  # type: ignore
