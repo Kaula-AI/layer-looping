@@ -46,6 +46,7 @@ class TailConfig:
     lora_dropout: float = 0.0
     lora_targets: Tuple[str, ...] = ("q_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
     use_exit_ada: bool = True
+    exit_proj_rank: int = 0  # optional zero-init low-rank residual exit adapter (Tuned-Lens style, runs once at exit)
     router_init_kappa: float = 2.0
     halt_init_mass_on_base: float = 0.70  # mass on s_base=M-1 (when S_max==M; 0.55 if S_max>M)
     eps: float = 1e-6
@@ -129,6 +130,25 @@ class TailRMSNorm(nn.Module):
         xf = x.to(comp_dt)
         rms = torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + self.eps)
         return (xf * rms * self.weight.to(comp_dt)).to(x.dtype)
+
+
+class ZeroInitExitProj(nn.Module):
+    """Zero-initialized low-rank residual exit projection (Tuned-Lens style) that rotates
+    an intermediate tail hidden state into `lm_head`'s basis while remaining an exact identity at step 0.
+    Runs ONLY ONCE per token at its chosen exit step at inference (~0.2% of 1 tail layer at r=256)."""
+
+    def __init__(self, dim: int, rank: int, eps: float = 1e-6, dtype: torch.dtype = torch.float32):
+        super().__init__()
+        self.norm = TailRMSNorm(dim, eps=eps, dtype=dtype)
+        self.down = nn.Linear(dim, rank, bias=False, dtype=dtype)
+        self.up = nn.Linear(rank, dim, bias=False, dtype=dtype)
+        nn.init.kaiming_uniform_(self.down.weight, a=math.sqrt(5))
+        nn.init.zeros_(self.up.weight)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.norm(x).to(self.down.weight.dtype)
+        delta = self.up(F.silu(self.down(h))).to(x.dtype)
+        return x + delta
 
 
 def identity_preserving_hazard_biases(n_blocks: int, max_steps: int, mass_on_base: float = 0.70) -> torch.Tensor:
@@ -305,15 +325,22 @@ class Gemma4AdaptiveTail(nn.Module):
         self.param_dtype = p_dt
 
         # Optional per-step zero-init exit adapter before model.norm:
-        #   - tail_halt & callable_tail: (S_max, d)
-        #   - uniform_trunc: (1, d) so static truncation gets fair readout alignment too!
+        #   - tail_halt & callable_tail: (S_max, d) + optional ZeroInitExitProj per step
+        #   - uniform_trunc: (1, d) + optional single ZeroInitExitProj (apples-to-apples static baseline!)
         if cfg.use_exit_ada and cfg.arm in ("tail_halt", "callable_tail", "uniform_trunc"):
             n_ada = 1 if cfg.arm == "uniform_trunc" else self.max_steps
             self.exit_ada_scale = nn.Parameter(torch.zeros(n_ada, d, device=dev, dtype=p_dt))
             self.exit_ada_shift = nn.Parameter(torch.zeros(n_ada, d, device=dev, dtype=p_dt))
+            if cfg.exit_proj_rank > 0:
+                self.exit_projs = nn.ModuleList(
+                    [ZeroInitExitProj(d, cfg.exit_proj_rank, eps=cfg.eps, dtype=p_dt).to(device=dev) for _ in range(n_ada)]
+                )
+            else:
+                self.exit_projs = None
         else:
             self.exit_ada_scale = None
             self.exit_ada_shift = None
+            self.exit_projs = None
 
         # Zero-init per-repeat-step residual gate for tail_halt when max_steps > n_blocks
         # Prevents initial OOD CE spike when extra repeat steps s >= n_blocks re-run B_{M-1}.
@@ -357,11 +384,19 @@ class Gemma4AdaptiveTail(nn.Module):
             self.router = None
             self.router_step_bias = None
 
+    def _apply_exit_adapter(self, h: torch.Tensor, step_idx: int) -> torch.Tensor:
+        if self.exit_ada_scale is None:
+            return h
+        idx = 0 if self.exit_ada_scale.shape[0] == 1 else step_idx
+        h = h * (1.0 + self.exit_ada_scale[idx].to(h.dtype)) + self.exit_ada_shift[idx].to(h.dtype)
+        if self.exit_projs is not None:
+            h = self.exit_projs[idx](h)
+        return h
+
     def readout_logits(self, h: torch.Tensor, step_idx: Optional[int] = None) -> torch.Tensor:
         """Apply optional per-step exit adapter, Gemma-4 final RMSNorm, tied LM head, and logit softcapping."""
-        if self.exit_ada_scale is not None and step_idx is not None:
-            idx = 0 if self.exit_ada_scale.shape[0] == 1 else step_idx
-            h = h * (1.0 + self.exit_ada_scale[idx].to(h.dtype)) + self.exit_ada_shift[idx].to(h.dtype)
+        if step_idx is not None:
+            h = self._apply_exit_adapter(h, step_idx)
         h_norm = self.base_model.model.norm(h)
         logits = self.base_model.lm_head(h_norm)
         softcap = getattr(self.text_config, "final_logit_softcapping", None)
@@ -874,9 +909,18 @@ class Gemma4AdaptiveTail(nn.Module):
                 idx_h = exit_steps[:, :, None, None].expand(-1, -1, 1, self.hidden_size)
                 h_exit = stacked_states.gather(2, idx_h).squeeze(2)  # type: ignore
             if self.exit_ada_scale is not None:
-                g_ex = self.exit_ada_scale[exit_steps].to(h_exit.dtype)
-                b_ex = self.exit_ada_shift[exit_steps].to(h_exit.dtype)
-                h_exit = h_exit * (1.0 + g_ex) + b_ex
+                if self.exit_projs is None:
+                    g_ex = self.exit_ada_scale[exit_steps].to(h_exit.dtype)
+                    b_ex = self.exit_ada_shift[exit_steps].to(h_exit.dtype)
+                    h_exit = h_exit * (1.0 + g_ex) + b_ex
+                else:
+                    # Apply each step's exit adapter ONLY to tokens that exited at that step (1 adapter per token!)
+                    h_ad = h_exit.clone()
+                    for s_i in range(S):
+                        sm = exit_steps == s_i
+                        if sm.any():
+                            h_ad[sm] = self._apply_exit_adapter(h_exit[sm], s_i)
+                    h_exit = h_ad
             logits = self.readout_logits(h_exit, step_idx=None)
 
         out = {
@@ -1068,6 +1112,8 @@ def memory_safe_stop_loss(
     *,
     halt_stage: bool = True,
     deep_supervision: bool = False,
+    stage1_ds_weight: float = 0.5,
+    aux_ds_weight: float = 0.0,
     step_penalty: float = 0.01,
     kl_weight: float = 0.01,
     lb_weight: float = 0.0,
@@ -1145,8 +1191,7 @@ def memory_safe_stop_loss(
         s_base = min(model.n_blocks - 1, S - 1)
         ce = ce_steps[:, s_base].mean()
         if deep_supervision and s_base > 0:
-            # Supervise early exit steps s < s_base cleanly (per GEMMA4_DESIGN.md)
-            ce = 0.8 * ce + 0.2 * ce_steps[:, :s_base].mean()
+            ce = (1.0 - stage1_ds_weight) * ce + stage1_ds_weight * ce_steps[:, :s_base].mean()
         total = ce + lb_weight * lb
         return {
             "loss": total,
@@ -1161,7 +1206,9 @@ def memory_safe_stop_loss(
     exp_steps = (pdf_act * steps_vec).sum(dim=-1).mean()
     prior = get_tail_step_prior(S, target_mean_steps, device)
     kl = (pdf_act * (pdf_act.clamp_min(1e-8).log() - prior.clamp_min(1e-8).log())).sum(dim=-1).mean()
-    total = exp_ce + step_penalty * exp_steps + kl_weight * kl + lb_weight * lb
+    # Optional Stage-2 auxiliary deep-supervision floor: keeps early exits alive without touching exit_pdf/halt_head!
+    aux_ds = (aux_ds_weight * ce_steps.mean()) if aux_ds_weight > 0.0 else torch.zeros((), device=device)
+    total = exp_ce + aux_ds + step_penalty * exp_steps + kl_weight * kl + lb_weight * lb
     return {
         "loss": total,
         "ce": exp_ce.detach(),
@@ -1187,7 +1234,7 @@ def count_params_breakdown(model: Gemma4AdaptiveTail) -> Dict[str, int]:
     halt_p = sum(
         p.numel()
         for n, p in model.named_parameters()
-        if p.requires_grad and any(k in n for k in ("halt_", "exit_ada_", "repeat_gate"))
+        if p.requires_grad and any(k in n for k in ("halt_", "exit_ada_", "exit_projs", "repeat_gate"))
     )
     return {
         "total": int(total),
@@ -1303,7 +1350,8 @@ def estimate_gemma4_tail_flops_per_token(
     router_step = float(d * model.n_blocks) if model.cfg.arm == "callable_tail" else 0.0
     halt_step = float(d) if model.cfg.arm in ("tail_halt", "callable_tail") else 0.0
     tail_macs = block_mult * raw_tail_macs + float(mean_tail_steps) * (router_step + halt_step)
-    readout_macs = float(n_readouts * d * V)
+    exit_proj_macs = float(n_readouts * 2 * d * model.cfg.exit_proj_rank) if (model.exit_projs is not None) else 0.0
+    readout_macs = float(n_readouts * d * V) + exit_proj_macs
 
     # Standard 2 FLOPs per MAC
     prelude_flops = 2.0 * prelude_macs

@@ -587,6 +587,7 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
         lora_alpha=args.lora_alpha,
         lora_dropout=args.lora_dropout,
         use_exit_ada=not args.no_exit_ada,
+        exit_proj_rank=(min(args.exit_proj_rank, 16) if args.tiny_test else args.exit_proj_rank),
         router_init_kappa=args.router_init_kappa,
     )
     model = Gemma4AdaptiveTail(base_model, tcfg).to(device)
@@ -685,6 +686,8 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
                     tgt,
                     halt_stage=halt_stage,
                     deep_supervision=deep_sup,
+                    stage1_ds_weight=args.stage1_ds_weight,
+                    aux_ds_weight=args.aux_ds_weight,
                     step_penalty=args.step_penalty,
                     kl_weight=args.kl_weight,
                     lb_weight=args.lb_weight,
@@ -824,6 +827,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--lora_alpha", type=float, default=32.0)
     p.add_argument("--lora_dropout", type=float, default=0.0)
     p.add_argument("--no_exit_ada", action="store_true")
+    p.add_argument("--exit_proj_rank", type=int, default=256)
     p.add_argument("--router_init_kappa", type=float, default=2.0)
     p.add_argument("--route_mode", choices=["top1_pair", "top1_full"], default="top1_pair")
     p.add_argument("--rival_mode", choices=["sample", "runner_up"], default="sample")
@@ -841,8 +845,10 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--weight_decay", type=float, default=0.01)
     p.add_argument("--grad_clip", type=float, default=1.0)
     p.add_argument("--warmup_frac", type=float, default=0.08)
-    p.add_argument("--stage1_frac", type=float, default=0.25)
-    p.add_argument("--step_penalty", type=float, default=0.01)
+    p.add_argument("--stage1_frac", type=float, default=0.45)
+    p.add_argument("--stage1_ds_weight", type=float, default=0.50)
+    p.add_argument("--aux_ds_weight", type=float, default=0.10)
+    p.add_argument("--step_penalty", type=float, default=0.15)
     p.add_argument("--kl_weight", type=float, default=0.01)
     p.add_argument("--lb_weight", type=float, default=0.0)
     p.add_argument("--target_mean_steps", type=float, default=3.0)

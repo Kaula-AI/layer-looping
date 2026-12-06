@@ -80,7 +80,7 @@ run_bench() {
 # --- Stage A: Separate-seed LR screen (80 steps = 1.3M tokens, seed=100) ---
 for lr in 1e-4 2e-4 4e-4; do
   run_train "tune_lora_lr${lr}" --arm lora_control --steps 80 --lora_lr "${lr}" --seed 100
-  run_train "tune_halt_lr${lr}" --arm tail_halt --steps 80 --lora_lr "${lr}" --head_lr 3e-3 --step_penalty 0.015 --target_mean_steps 3.0 --seed 100
+  run_train "tune_halt_lr${lr}" --arm tail_halt --steps 100 --lora_lr "${lr}" --head_lr 3e-3 --exit_proj_rank 256 --stage1_frac 0.50 --stage1_ds_weight 0.50 --aux_ds_weight 0.10 --step_penalty 0.25 --target_mean_steps 3.0 --seed 100
 done
 
 # Pick best tuning-split LR per family strictly from tuning NLL
@@ -109,26 +109,28 @@ run_train "lora_control" --arm lora_control --steps 400 --lora_lr "${BEST_LORA_L
 run_train "lora_control_flopmatch" --arm lora_control --steps 760 --lora_lr "${BEST_LORA_LR}" --seed 0
 
 for k in 2 3 4; do
-  run_train "uniform_trunc_${k}" --arm uniform_trunc --max_steps "${k}" --steps 400 --lora_lr "${BEST_LORA_LR}" --head_lr 3e-3 --seed 0
+  run_train "uniform_trunc_${k}" --arm uniform_trunc --max_steps "${k}" --steps 400 --lora_lr "${BEST_LORA_LR}" --head_lr 3e-3 --exit_proj_rank 256 --seed 0
 done
 
-run_train "deepsup_delta" --arm deepsup_delta --steps 400 --lora_lr "${BEST_HALT_LR}" --head_lr 3e-3 --seed 0
+run_train "deepsup_delta" --arm deepsup_delta --steps 400 --lora_lr "${BEST_HALT_LR}" --head_lr 3e-3 --exit_proj_rank 256 --stage1_ds_weight 0.50 --seed 0
 
-for pen in 0.005 0.015 0.04; do
+for pen in 0.10 0.25 0.50; do
   run_train "tail_halt_p${pen}" --arm tail_halt --steps 400 --lora_lr "${BEST_HALT_LR}" --head_lr 3e-3 \
+    --exit_proj_rank 256 --stage1_frac 0.45 --stage1_ds_weight 0.50 --aux_ds_weight 0.10 \
     --step_penalty "${pen}" --kl_weight 0.01 --target_mean_steps 3.0 --seed 0
 done
 
-run_train "callable_tail_p0.015" --arm callable_tail --route_mode top1_pair --steps 400 \
-  --lora_lr "${BEST_HALT_LR}" --head_lr 3e-3 --step_penalty 0.015 --kl_weight 0.01 \
+run_train "callable_tail_p0.25" --arm callable_tail --route_mode top1_pair --steps 400 \
+  --lora_lr "${BEST_HALT_LR}" --head_lr 3e-3 --exit_proj_rank 256 --stage1_frac 0.45 \
+  --stage1_ds_weight 0.50 --aux_ds_weight 0.10 --step_penalty 0.25 --kl_weight 0.01 \
   --lb_weight 0.0 --target_mean_steps 3.0 --seed 0
 
 # --- Stage C: Paired Downstream Benchmarks (ARC-C/MMLU/HellaSwag 500 + GSM8K 150 greedy decode) ---
 run_bench "base"
 run_bench "lora_control" --adapter_dir "${OUT}/lora_control"
 run_bench "uniform_trunc_3" --adapter_dir "${OUT}/uniform_trunc_3"
-run_bench "tail_halt_p0.015" --adapter_dir "${OUT}/tail_halt_p0.015" --halt_q 0.5
-run_bench "callable_tail_p0.015" --adapter_dir "${OUT}/callable_tail_p0.015" --halt_q 0.5
-run_bench "callable_tail_p0.015_maj" --adapter_dir "${OUT}/callable_tail_p0.015" --halt_q 0.5 --eval_mode majority_path
+run_bench "tail_halt_p0.25" --adapter_dir "${OUT}/tail_halt_p0.25" --halt_q 0.5
+run_bench "callable_tail_p0.25" --adapter_dir "${OUT}/callable_tail_p0.25" --halt_q 0.5
+run_bench "callable_tail_p0.25_maj" --adapter_dir "${OUT}/callable_tail_p0.25" --halt_q 0.5 --eval_mode majority_path
 
 echo "=== E16b Phase 1 COMPLETE ($(date -u +%H:%M:%S) UTC) ==="
