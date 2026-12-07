@@ -491,3 +491,167 @@ def test_controls_validation_and_flop_accounting():
     fl_half = estimate_gemma4_tail_flops_per_token(wrapped, seq_len=512, mean_tail_steps=1.5)
     assert fl_half["non_readout_flops"] < fl_full["non_readout_flops"]
     assert fl_full["tail_share_of_non_readout"] > 0.55
+
+
+
+def test_lora_merge_unmerge_exact_parity():
+    """Merged LoRA weights must match unmerged forward & greedy decode bit-for-bit in fp64,
+    restore cleanly on unmerge, and block teacher extraction while merged."""
+    base = make_tiny_gemma4(seed=11, dtype=torch.float64)
+    wrapped = Gemma4AdaptiveTail(base, TailConfig(arm="tail_halt", n_blocks=3, max_steps=3, lora_rank=4, exit_proj_rank=8)).eval()
+    _randomize_adapters_and_gates(wrapped, seed=12)
+    orig_w = [m.base.weight.detach().clone() for m in wrapped.iter_lora_modules()]
+    assert len(orig_w) > 0 and not wrapped.is_lora_merged
+
+    ids = torch.randint(0, 97, (2, 12), generator=torch.Generator().manual_seed(13))
+    with torch.no_grad():
+        o_unmerged = wrapped(ids, hard_halt=True, sparse_exec=True)
+        g_unmerged = wrapped.generate_greedy(ids[:, :6], max_new_tokens=4)
+
+        n_m = wrapped.merge_lora_weights(keep_orig=True)
+        assert n_m == len(orig_w) and wrapped.is_lora_merged
+        o_merged = wrapped(ids, hard_halt=True, sparse_exec=True)
+        g_merged = wrapped.generate_greedy(ids[:, :6], max_new_tokens=4)
+
+        assert (o_unmerged["logits"] - o_merged["logits"]).abs().max().item() < 1e-11
+        assert torch.equal(g_unmerged["generated_ids"], g_merged["generated_ids"])
+
+        with pytest.raises(RuntimeError):
+            wrapped.set_lora_enabled(False)
+        with pytest.raises(RuntimeError):
+            wrapped.compute_teacher_hidden(ids)
+
+        wrapped.unmerge_lora_weights()
+        assert not wrapped.is_lora_merged
+        for w0, m in zip(orig_w, wrapped.iter_lora_modules()):
+            assert torch.equal(w0, m.base.weight.detach())
+
+
+def test_compute_teacher_hidden_matches_unmodified_base():
+    """compute_teacher_hidden must match unwrapped unmodified base_model bit-for-bit even after LoRA perturbation."""
+    base_ref = make_tiny_gemma4(seed=21, dtype=torch.float64).eval()
+    base_wrap = make_tiny_gemma4(seed=21, dtype=torch.float64).eval()
+    wrapped = Gemma4AdaptiveTail(base_wrap, TailConfig(arm="tail_halt", n_blocks=3, max_steps=3, lora_rank=4, exit_proj_rank=8)).eval()
+    _randomize_adapters_and_gates(wrapped, seed=22)
+
+    ids = torch.randint(0, 97, (2, 14), generator=torch.Generator().manual_seed(23))
+    with torch.no_grad():
+        ref_logits = base_ref(ids).logits
+        out = wrapped(ids, hard_halt=False, compute_exit_logits=False, return_prelude_ctx=True)
+        # Sanity: perturbed wrapped model actually differs from base_ref!
+        pert_logits = wrapped.readout_logits(out["step_states"][:, :, -1, :], step_idx=2)
+        assert (pert_logits - ref_logits).abs().max().item() > 1e-2
+
+        teacher_h = wrapped.compute_teacher_hidden(ids, prelude_ctx=out["prelude_ctx"])
+        teacher_logits = wrapped.readout_logits(teacher_h, step_idx=None)
+        assert (teacher_logits - ref_logits).abs().max().item() < 1e-11
+
+
+@pytest.mark.parametrize("arm,distill_alpha", [("tail_halt", 0.5), ("tail_halt", 1.0), ("uniform_trunc", 0.7)])
+def test_memory_safe_stop_loss_teacher_kl_parity_and_vram_bound(arm, distill_alpha):
+    """Chunked checkpointed teacher-KL stop-loss must match unchunked analytical CE+KL exactly,
+    retain ZERO vocab tensors pre-backward, and yield zero KL at step-0 identity init."""
+    base = make_tiny_gemma4(seed=31, dtype=torch.float64)
+    max_s = 2 if arm == "uniform_trunc" else 3
+    wrapped = Gemma4AdaptiveTail(base, TailConfig(arm=arm, n_blocks=3, max_steps=max_s, lora_rank=4, exit_proj_rank=8)).train()
+    ids = torch.randint(0, 97, (2, 12), generator=torch.Generator().manual_seed(32))
+    targets = torch.randint(0, 97, (2, 12), generator=torch.Generator().manual_seed(33))
+    targets[:, :2] = -100
+
+    # 1. Step-0 identity check on tail_halt (distill_alpha=1.0 -> final step KL == 0!)
+    if arm == "tail_halt" and distill_alpha == 1.0:
+        with torch.no_grad():
+            o0 = wrapped(ids, hard_halt=False, compute_exit_logits=False, return_prelude_ctx=True)
+            th0 = wrapped.compute_teacher_hidden(ids, prelude_ctx=o0["prelude_ctx"])
+            l0 = memory_safe_stop_loss(
+                wrapped, o0, targets, halt_stage=False, deep_supervision=False,
+                teacher_h=th0, distill_alpha=1.0, distill_temp=1.0,
+            )
+            assert l0["loss"].item() < 1e-12
+
+    _randomize_adapters_and_gates(wrapped, seed=34)
+    vocab_saved = []
+
+    def pack_hook(x):
+        if x.ndim >= 2 and x.shape[-1] == 97:
+            vocab_saved.append(tuple(x.shape))
+        return x
+
+    with torch.autograd.graph.saved_tensors_hooks(pack_hook, lambda x: x):
+        o_ckpt = wrapped(ids, hard_halt=False, compute_exit_logits=False, return_step_states=True, return_prelude_ctx=True)
+        th = wrapped.compute_teacher_hidden(ids, prelude_ctx=o_ckpt["prelude_ctx"])
+        l_ckpt = memory_safe_stop_loss(
+            wrapped, o_ckpt, targets, halt_stage=True, step_penalty=0.05, kl_weight=0.01,
+            target_mean_steps=2.2, token_chunk_size=5, checkpoint_readout=True,
+            teacher_h=th, distill_alpha=distill_alpha, distill_temp=1.5,
+        )
+    assert len(vocab_saved) == 0, f"Unexpected vocab tensors saved pre-backward: {vocab_saved}"
+    wrapped.zero_grad()
+    l_ckpt["loss"].backward()
+    grads_ckpt = {n: p.grad.clone() for n, p in wrapped.named_parameters() if p.grad is not None}
+
+    # Unchunked uncheckpointed reference
+    o_ref = wrapped(ids, hard_halt=False, compute_exit_logits=False, return_step_states=True, return_prelude_ctx=True)
+    th_ref = wrapped.compute_teacher_hidden(ids, prelude_ctx=o_ref["prelude_ctx"])
+    l_ref = memory_safe_stop_loss(
+        wrapped, o_ref, targets, halt_stage=True, step_penalty=0.05, kl_weight=0.01,
+        target_mean_steps=2.2, token_chunk_size=None, checkpoint_readout=False,
+        teacher_h=th_ref, distill_alpha=distill_alpha, distill_temp=1.5,
+    )
+    wrapped.zero_grad()
+    l_ref["loss"].backward()
+    grads_ref = {n: p.grad.clone() for n, p in wrapped.named_parameters() if p.grad is not None}
+
+    assert abs(l_ckpt["loss"].item() - l_ref["loss"].item()) < 1e-6
+    assert set(grads_ckpt.keys()) == set(grads_ref.keys()) and len(grads_ckpt) > 0
+    for n in grads_ckpt:
+        assert (grads_ckpt[n] - grads_ref[n]).abs().max().item() < 1e-6, f"Grad mismatch in {n}"
+
+
+
+def test_stage1_repeat_gate_and_exit_projs_receive_gradients():
+    """Regression test for Phase 2a Red-Team #2: Stage-1 deep supervision must supervise
+    repeat steps s > s_base so repeat_gate and repeat exit_projs get non-zero gradients."""
+    base = make_tiny_gemma4(seed=41, dtype=torch.float32)
+    wrapped = Gemma4AdaptiveTail(base, TailConfig(arm="tail_halt", n_blocks=3, max_steps=5, lora_rank=4, exit_proj_rank=8)).train()
+    ids = torch.randint(0, 97, (2, 10), generator=torch.Generator().manual_seed(42))
+    targets = torch.randint(0, 97, (2, 10), generator=torch.Generator().manual_seed(43))
+
+    out = wrapped(ids, hard_halt=False, compute_exit_logits=False, return_step_states=True)
+    losses = memory_safe_stop_loss(
+        wrapped, out, targets, halt_stage=False, deep_supervision=True, stage1_ds_weight=0.5,
+    )
+    wrapped.zero_grad()
+    losses["loss"].backward()
+    assert wrapped.repeat_gate is not None and wrapped.repeat_gate.grad is not None
+    assert wrapped.repeat_gate.grad.abs().max().item() > 1e-6
+    assert wrapped.exit_projs is not None
+    assert wrapped.exit_projs[3].up.weight.grad.abs().max().item() > 1e-6
+    assert wrapped.exit_projs[4].up.weight.grad.abs().max().item() > 1e-6
+
+
+def test_bfloat16_merge_unwrap_parity_and_flops():
+    """Regression test for Phase 2a Red-Team #5: bf16 LoRA merge+unwrap parity, training guard, and FLOP deduction."""
+    base = make_tiny_gemma4(seed=51, dtype=torch.bfloat16)
+    wrapped = Gemma4AdaptiveTail(base, TailConfig(arm="tail_halt", n_blocks=3, max_steps=3, lora_rank=4, exit_proj_rank=8)).eval()
+    _randomize_adapters_and_gates(wrapped, seed=52)
+    ids = torch.randint(0, 97, (2, 12), generator=torch.Generator().manual_seed(53))
+
+    fl_unmerged = estimate_gemma4_tail_flops_per_token(wrapped, seq_len=12, mean_tail_steps=3.0)
+    with torch.no_grad():
+        o_un = wrapped(ids, hard_halt=True, sparse_exec=True)
+        wrapped.merge_lora_weights(keep_orig=True, unwrap=False)
+        wrapped.train()
+        with pytest.raises(RuntimeError):
+            wrapped(ids, hard_halt=False)
+        wrapped.eval()
+        wrapped.unmerge_lora_weights()
+
+        wrapped.merge_lora_weights(keep_orig=False, unwrap=True)
+        assert wrapped.is_lora_merged and len(wrapped.iter_lora_modules()) == 0
+        o_mg = wrapped(ids, hard_halt=True, sparse_exec=True)
+
+    fl_merged = estimate_gemma4_tail_flops_per_token(wrapped, seq_len=12, mean_tail_steps=3.0)
+    assert fl_merged["tail_flops"] < fl_unmerged["tail_flops"]
+    diff_mean = (o_un["logits"].float() - o_mg["logits"].float()).abs().mean().item()
+    assert diff_mean < 5e-2

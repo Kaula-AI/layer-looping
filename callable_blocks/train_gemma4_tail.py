@@ -562,7 +562,6 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
             vocab_size=int(base_model.config.vocab_size),
             seed=args.data_seed,
         )
-        n_blocks = args.n_blocks if args.n_blocks > 0 else 3
     else:
         from transformers import AutoTokenizer
         dt_map = {"bfloat16": torch.bfloat16, "float32": torch.float32}
@@ -579,9 +578,18 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
             gsm8k_frac=args.gsm8k_frac,
             cache_path=args.data_cache or None,
         )
-        n_blocks = args.n_blocks if args.n_blocks > 0 else 5
 
     model_info = inspect_gemma4_model(base_model)
+    if args.n_blocks > 0:
+        n_blocks = args.n_blocks
+    else:
+        n_kv = int(model_info["num_kv_shared_layers"])
+        for cand in (5, 6, 4, 3, 2):
+            if n_kv % cand == 0 and n_kv // cand >= 2:
+                n_blocks = cand
+                break
+        else:
+            n_blocks = max(2, n_kv)
     max_steps = args.max_steps if args.max_steps > 0 else n_blocks
 
     # Map deepsup_delta -> tail_halt trained purely in Stage-1 deep_supervision mode!
@@ -600,19 +608,25 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
     model = Gemma4AdaptiveTail(base_model, tcfg).to(device)
     params_info = count_params_breakdown(model)
 
-    # Collect unmodified base-model per-token eval NLL (for Spearman difficulty correlation)
+    # Collect unmodified base-model per-token & per-chunk eval NLL (for Spearman correlation & pure-KL upper anchor)
     base_token_nll = None
+    base_eval_chunk_nlls: Optional[List[float]] = None
     if args.arm != "uniform_trunc":
         model.eval()
         with torch.no_grad():
             nlls_b = []
+            chunk_nlls_b: List[float] = []
             for start in range(0, len(ev_chunks), args.eval_batch):
                 ids = torch.tensor(ev_chunks[start:start + args.eval_batch], dtype=torch.long, device=device)
                 out_b = model(ids[:, :-1], hard_halt=True, sparse_exec=True, halt_q=0.5, return_step_states=False)
                 lg = out_b["logits"].float()
-                tn = F.cross_entropy(lg.reshape(-1, lg.shape[-1]), ids[:, 1:].reshape(-1), reduction="none")
-                nlls_b.append(tn.cpu().numpy())
+                B_b, T_b = ids.shape[0], ids.shape[1] - 1
+                tn = F.cross_entropy(lg.reshape(-1, lg.shape[-1]), ids[:, 1:].reshape(-1), reduction="none").view(B_b, T_b)
+                for bi in range(B_b):
+                    chunk_nlls_b.append(float(tn[bi].mean().item()))
+                nlls_b.append(tn.reshape(-1).cpu().numpy())
             base_token_nll = np.concatenate(nlls_b, axis=0)
+            base_eval_chunk_nlls = chunk_nlls_b
 
     # 2. Setup optimizer + optional resume
     opt = build_optimizer(model, lora_lr=args.lora_lr, head_lr=args.head_lr, weight_decay=args.weight_decay)
@@ -622,6 +636,7 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
     start_step = 0
     step_logs: List[Dict[str, object]] = []
     elapsed_prev = 0.0
+    rng_tr = np.random.default_rng(args.seed + 12345)
     if args.resume and os.path.exists(state_path) and os.path.exists(adapter_path):
         load_trainable_state_dict(model, torch.load(adapter_path, map_location=device, weights_only=True))
         st_ckpt = torch.load(state_path, map_location=device, weights_only=False)
@@ -629,9 +644,11 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
         start_step = int(st_ckpt["step"]) + 1
         step_logs = list(st_ckpt.get("step_logs", []))
         elapsed_prev = float(st_ckpt.get("elapsed_seconds", 0.0))
+        if "rng_state" in st_ckpt:
+            rng_tr.bit_generator.state = st_ckpt["rng_state"]
         print(f"[Resume] Loaded step {start_step - 1} from {args.out}", flush=True)
 
-    # 3. Compute exact training FLOPs/token (charging S * d * V readouts!)
+    # 3. Honest training FLOPs/token (separating 3x student fwd+bwd, 1x ckpt readout recompute, 1x teacher tail, 2x teacher readout)
     n_readouts_train = max_steps if eff_arm in ("tail_halt", "callable_tail") else 1
     train_flops_step = estimate_gemma4_tail_flops_per_token(
         model,
@@ -641,12 +658,31 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
         route_mode=args.route_mode,
         n_readouts=n_readouts_train,
     )
+    # Base student fwd+bwd (3x) + 1x checkpointed readout recomputation for adaptive / distilled arms
+    student_total_per_tok = 3.0 * float(train_flops_step["total_flops"])
+    if eff_arm in ("tail_halt", "callable_tail") or args.distill_alpha > 0.0:
+        student_total_per_tok += float(train_flops_step["readout_flops"])
+    if args.distill_alpha > 0.0:
+        teacher_flops = estimate_gemma4_tail_flops_per_token(
+            model,
+            seq_len=args.seq_len - 1,
+            mean_tail_steps=float(model.n_blocks),
+            mode="prefill",
+            include_lora=False,
+            n_readouts=1,
+        )
+        # Prelude is shared; teacher tail runs once (no_grad), teacher readout runs 2x (fwd + ckpt bwd recompute)
+        t_extra_total = float(teacher_flops["tail_flops"]) + 2.0 * float(teacher_flops["readout_flops"])
+        train_flops_step["teacher_extra_fwd_flops"] = float(teacher_flops["tail_flops"] + teacher_flops["readout_flops"])
+        train_flops_step["teacher_extra_total_flops"] = t_extra_total
+        train_flops_step["train_total_flops_per_tok"] = float(student_total_per_tok + t_extra_total)
+    else:
+        train_flops_step["train_total_flops_per_tok"] = float(student_total_per_tok)
 
     # 4. Training loop (gradient accumulation + atomic periodic checkpoints)
     t0 = time.time()
     warmup_steps = max(5, int(args.warmup_frac * args.steps))
     s1_steps = int(args.stage1_frac * args.steps)
-    rng_tr = np.random.default_rng(args.seed + 12345)
     trainable_params = [p for p in model.parameters() if p.requires_grad]
 
     model.train()
@@ -677,6 +713,7 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
                 else torch.enable_grad()
             )
             with amp_ctx:
+                use_distill = args.distill_alpha > 0.0
                 out = model(
                     inp,
                     route_mode=args.route_mode,
@@ -684,8 +721,14 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
                     tau=args.router_tau,
                     hard_halt=False,
                     sparse_exec=True,
-                    compute_exit_logits=(eff_arm in ("lora_control", "uniform_trunc")),
+                    compute_exit_logits=(eff_arm in ("lora_control", "uniform_trunc") and not use_distill),
                     return_step_states=True,
+                    return_prelude_ctx=use_distill,
+                )
+                teacher_h = (
+                    model.compute_teacher_hidden(inp, prelude_ctx=out["prelude_ctx"])
+                    if use_distill
+                    else None
                 )
                 losses = memory_safe_stop_loss(
                     model,
@@ -701,6 +744,9 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
                     target_mean_steps=args.target_mean_steps,
                     token_chunk_size=args.token_chunk_size,
                     checkpoint_readout=True,
+                    teacher_h=teacher_h,
+                    distill_alpha=args.distill_alpha,
+                    distill_temp=args.distill_temp,
                 )
                 scaled_loss = losses["loss"] / args.grad_accum
             scaled_loss.backward()
@@ -731,6 +777,7 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
                     "optimizer": opt.state_dict(),
                     "step_logs": step_logs,
                     "elapsed_seconds": elapsed_prev + (time.time() - t0),
+                    "rng_state": rng_tr.bit_generator.state,
                 },
                 state_path,
             )
@@ -793,11 +840,33 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
             model, ev_chunks, args.eval_batch, device, base_token_nll=base_token_nll, use_amp=use_amp
         )
 
-    # 6. Real autoregressive decode latency benchmark (B=1 + optional batched)
+    # 6. Real autoregressive decode latency benchmark (unmerged AND merged LoRA + merged NLL parity check!)
     prompt_len = min(args.decode_prompt_len, ev_chunks.shape[1] - 1)
     prompts = ev_chunks[:args.decode_n_prompts, :prompt_len]
     bszs = [int(x) for x in args.decode_batch_sizes.split(",") if x.strip()]
     decode_lat = eval_decode_latency(model, prompts, args.decode_new_tokens, device, halt_q=0.5, batch_sizes=bszs)
+    decode_lat_merged = None
+    merged_nll_parity = None
+    if model.iter_lora_modules():
+        model.merge_lora_weights(keep_orig=False, unwrap=True)
+        # Verify held-out NLL parity after bfloat16 LoRA merge (checks for silent bf16 quantization drift!)
+        if args.arm != "deepsup_delta":
+            m_ev = score_chunks(model, ev_chunks, args.eval_batch, device, halt_q=0.5, use_amp=use_amp)
+            merged_nll_parity = {
+                "merged_nll": float(m_ev["nll"]),
+                "unmerged_nll": float(eval_summary["primary"]["nll"]),
+                "nll_diff": float(m_ev["nll"] - eval_summary["primary"]["nll"]),
+                "merged_mean_steps": float(m_ev["mean_steps"]),
+                "unmerged_mean_steps": float(eval_summary["primary"]["mean_steps"]),
+            }
+        decode_lat_merged = eval_decode_latency(model, prompts, args.decode_new_tokens, device, halt_q=0.5, batch_sizes=bszs)
+
+    if base_eval_chunk_nlls is not None:
+        eval_summary["base_unmodified"] = {
+            "nll": float(np.mean(base_eval_chunk_nlls)),
+            "chunk_nlls": base_eval_chunk_nlls,
+            "mean_steps": float(model.n_blocks),
+        }
 
     payload = {
         "git_head": git_head(),
@@ -811,7 +880,9 @@ def run_experiment(args: argparse.Namespace) -> Dict[str, object]:
         "total_train_seconds": round(total_train_sec, 2),
         "step_logs": step_logs,
         "eval": eval_summary,
+        "merged_nll_parity": merged_nll_parity,
         "decode_latency": decode_lat,
+        "decode_latency_merged": decode_lat_merged,
     }
     atomic_json_dump(payload, os.path.join(args.out, "results.json"))
     print(
@@ -860,6 +931,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--lb_weight", type=float, default=0.0)
     p.add_argument("--target_mean_steps", type=float, default=3.0)
     p.add_argument("--token_chunk_size", type=int, default=256)
+    p.add_argument("--distill_alpha", type=float, default=0.0, help="Weight on frozen full-depth teacher KL (0=pure CE, 1=pure self-distill KL)")
+    p.add_argument("--distill_temp", type=float, default=1.0, help="Distillation temperature T")
 
     # Data & eval
     p.add_argument("--train_chunks", type=int, default=16384)

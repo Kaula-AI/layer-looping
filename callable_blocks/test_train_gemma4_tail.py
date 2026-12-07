@@ -113,3 +113,53 @@ def test_atomic_resume_and_paired_bootstrap(tmp_path):
     with open(os.path.join(out_dir, "results.json")) as f:
         disk = json.load(f)
     assert disk["args"]["steps"] == 4
+
+
+
+def test_train_distill_gated_repeat_and_merged_bench(tmp_path):
+    """End-to-end test: teacher KL distillation + S_max > n_blocks gated repeat + merged LoRA decode & bench."""
+    from callable_blocks.eval_gemma4_bench import parse_args as bench_parse, run_benchmark
+
+    out_dir = str(tmp_path / "tail_kl_repeat")
+    res = run_experiment(parse_args([
+        "--tiny_test",
+        "--arm", "tail_halt",
+        "--n_blocks", "3",
+        "--max_steps", "5",
+        "--steps", "4",
+        "--batch", "2",
+        "--grad_accum", "1",
+        "--seq_len", "16",
+        "--tune_chunks", "4",
+        "--eval_chunks", "4",
+        "--distill_alpha", "0.7",
+        "--distill_temp", "1.0",
+        "--step_penalty", "0.05",
+        "--decode_n_prompts", "2",
+        "--decode_prompt_len", "6",
+        "--decode_new_tokens", "4",
+        "--dtype", "float32",
+        "--device", "cpu",
+        "--out", out_dir,
+    ]))
+    assert "teacher_extra_fwd_flops" in res["train_fwd_flops_per_tok"]
+    assert res["decode_latency_merged"] is not None
+    assert "B1" in res["decode_latency_merged"]
+    assert res["tail_config"]["max_steps"] == 5
+
+    # Run eval_gemma4_bench with --merge_lora on the saved checkpoint
+    bench_out = str(tmp_path / "bench")
+    b_res = run_benchmark(bench_parse([
+        "--tiny_test",
+        "--adapter_dir", out_dir,
+        "--merge_lora",
+        "--tag", "tail_kl_merged",
+        "--tasks", "arc_challenge",
+        "--n_mc", "4",
+        "--n_gsm8k", "2",
+        "--gsm8k_max_new", "6",
+        "--dtype", "float32",
+        "--device", "cpu",
+        "--out", bench_out,
+    ]))
+    assert "arc_challenge" in b_res and "gsm8k" in b_res

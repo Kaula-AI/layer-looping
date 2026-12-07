@@ -245,7 +245,11 @@ def eval_gsm8k_generation(
         return ("\n\nQuestion:" in tail_txt) or ("\nQuestion:" in tail_txt)
 
     total_sec = 0.0
+    total_prefill_sec = 0.0
+    total_decode_sec = 0.0
     total_toks = 0
+    total_decode_toks = 0
+    total_weighted_steps = 0.0
     for idx, (prompt, gold_num) in enumerate(problems):
         ids = torch.tensor([tokenizer.encode(prompt)], dtype=torch.long, device=device)
         _sync(device)
@@ -266,9 +270,15 @@ def eval_gsm8k_generation(
         pred_num = extract_gsm8k_num(text)
         correct = int(pred_num is not None and abs(pred_num - gold_num) < 1e-4)
         n_tok = len(gen_ids)
+        pf_s = float(gen.get("prefill_seconds", 0.0))
+        dec_s = float(gen.get("decode_seconds", dt))
         total_sec += dt
+        total_prefill_sec += pf_s
+        total_decode_sec += dec_s
         total_toks += n_tok
+        total_decode_toks += max(0, n_tok - 1)
         m_st = float(gen["mean_gen_steps"])
+        total_weighted_steps += m_st * n_tok
         rows.append({
             "idx": idx,
             "gold": gold_num,
@@ -278,18 +288,25 @@ def eval_gsm8k_generation(
             "n_gen_tokens": n_tok,
             "mean_tail_steps": round(m_st, 4),
             "layers_per_gen_token": round(model.first_kv_shared + m_st * model.layers_per_block, 3),
+            "prefill_sec": round(pf_s, 4),
+            "decode_sec": round(dec_s, 4),
             "elapsed_sec": round(dt, 4),
         })
 
-    m_st_all = float(np.mean([r["mean_tail_steps"] for r in rows])) if rows else 0.0
+    m_st_tok = float(total_weighted_steps / max(1, total_toks))
+    m_st_prob = float(np.mean([r["mean_tail_steps"] for r in rows])) if rows else 0.0
     summary = {
         "n": len(rows),
         "acc": float(np.mean([r["acc"] for r in rows])) if rows else 0.0,
-        "mean_tail_steps": round(m_st_all, 4),
-        "layers_per_gen_token": round(model.first_kv_shared + m_st_all * model.layers_per_block, 3),
+        "mean_tail_steps": round(m_st_tok, 4),
+        "mean_tail_steps_unweighted": round(m_st_prob, 4),
+        "layers_per_gen_token": round(model.first_kv_shared + m_st_tok * model.layers_per_block, 3),
         "total_gen_tokens": total_toks,
         "b1_decode_ms_per_tok": round(1000.0 * total_sec / max(1, total_toks), 3),
+        "b1_pure_decode_ms_per_tok": round(1000.0 * total_decode_sec / max(1, total_decode_toks), 3),
+        "b1_prefill_ms_per_prob": round(1000.0 * total_prefill_sec / max(1, len(rows)), 2),
         "b1_decode_toks_per_sec": round(total_toks / max(total_sec, 1e-9), 2),
+        "b1_pure_decode_toks_per_sec": round(total_decode_toks / max(total_decode_sec, 1e-9), 2),
         "elapsed_seconds": round(total_sec, 2),
     }
     return summary, rows
@@ -351,12 +368,25 @@ def run_benchmark(args: argparse.Namespace) -> Dict[str, object]:
         model = Gemma4AdaptiveTail(base_model, tcfg).to(device)
         state = torch.load(os.path.join(args.adapter_dir, "adapter_state.pt"), map_location=device, weights_only=True)
         load_trainable_state_dict(model, state)
+        if args.merge_lora:
+            n_merged = model.merge_lora_weights(keep_orig=False, unwrap=True)
+            print(f"[BENCH] Merged & unwrapped {n_merged} LoRA modules into frozen tail weights for zero-overhead decode", flush=True)
         if args.eval_mode == "majority_path":
             majority_path = meta.get("eval", {}).get("controls", {}).get("tuning_majority_path")
             if majority_path is None:
                 raise ValueError("tuning_majority_path not found in adapter_dir/results.json")
     else:
-        n_blocks = args.n_blocks if args.n_blocks > 0 else (3 if args.tiny_test else 5)
+        if args.n_blocks > 0:
+            n_blocks = args.n_blocks
+        else:
+            t_cfg_obj = getattr(base_model.config, "text_config", base_model.config)
+            n_kv = int(getattr(t_cfg_obj, "num_kv_shared_layers", 20))
+            for cand in (5, 6, 4, 3, 2):
+                if n_kv % cand == 0 and n_kv // cand >= 2:
+                    n_blocks = cand
+                    break
+            else:
+                n_blocks = max(2, n_kv)
         tcfg = TailConfig(arm="lora_control", n_blocks=n_blocks, max_steps=n_blocks, lora_rank=0)
         model = Gemma4AdaptiveTail(base_model, tcfg).to(device)
 
@@ -424,6 +454,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--halt_q", type=float, default=0.5)
     p.add_argument("--delta_tau", type=float, default=None)
     p.add_argument("--eval_mode", choices=["normal", "majority_path", "shuffled_blocks"], default="normal")
+    p.add_argument("--merge_lora", action="store_true", help="Fold LoRA weights into frozen base tail before eval/decode")
     p.add_argument("--dtype", choices=["bfloat16", "float32"], default="bfloat16")
     p.add_argument("--device", type=str, default="auto")
     p.add_argument("--seed", type=int, default=0)

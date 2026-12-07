@@ -106,10 +106,44 @@ class LoRALinear(nn.Module):
         self.lora_A = nn.Parameter(torch.empty((self.rank, self.in_features), device=w.device, dtype=p_dt))
         self.lora_B = nn.Parameter(torch.zeros((self.out_features, self.rank), device=w.device, dtype=p_dt))
         nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
+        self.enabled: bool = True
+        self.merged: bool = False
+        self._orig_weight: Optional[torch.Tensor] = None
+
+    @torch.no_grad()
+    def merge(self, keep_orig: bool = False) -> None:
+        """Fold LoRA delta into `self.base.weight` for zero-overhead inference."""
+        if self.merged or self.rank <= 0:
+            self.merged = True
+            return
+        w_orig = self.base.weight.data
+        if keep_orig:
+            self._orig_weight = w_orig.detach().clone()
+        delta = (self.lora_B.detach() @ self.lora_A.detach()) * self.scaling
+        w_new = (w_orig.to(delta.dtype) + delta).to(w_orig.dtype)
+        self.base.weight.data.copy_(w_new)
+        self.merged = True
+
+    @torch.no_grad()
+    def unmerge(self) -> None:
+        """Restore unmerged base weight (exact if `keep_orig=True` was passed to `merge`)."""
+        if not self.merged:
+            return
+        if self.rank > 0:
+            if self._orig_weight is not None:
+                self.base.weight.data.copy_(self._orig_weight)
+                self._orig_weight = None
+            else:
+                w_cur = self.base.weight.data
+                delta = (self.lora_B.detach() @ self.lora_A.detach()) * self.scaling
+                self.base.weight.data.copy_((w_cur.to(delta.dtype) - delta).to(w_cur.dtype))
+        self.merged = False
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.training and self.merged:
+            raise RuntimeError("Cannot run training forward while LoRALinear is merged; call unmerge() first.")
         out = self.base(x)
-        if self.rank <= 0:
+        if self.merged or (not self.enabled) or self.rank <= 0:
             return out
         x_in = self.dropout(x).to(self.lora_A.dtype)
         h = F.linear(x_in, self.lora_A)
@@ -393,6 +427,86 @@ class Gemma4AdaptiveTail(nn.Module):
             h = self.exit_projs[idx](h)
         return h
 
+    def iter_lora_modules(self) -> List[LoRALinear]:
+        return [m for m in self.base_model.model.layers[self.first_kv_shared:].modules() if isinstance(m, LoRALinear)]
+
+    @property
+    def is_lora_merged(self) -> bool:
+        if getattr(self, "_lora_merged_unwrapped", False):
+            return True
+        mods = self.iter_lora_modules()
+        return bool(mods) and all(m.merged for m in mods)
+
+    def set_lora_enabled(self, enabled: bool) -> None:
+        if getattr(self, "_lora_merged_unwrapped", False) and (not enabled):
+            raise RuntimeError("Cannot disable LoRA after weights have been merged and unwrapped.")
+        mods = self.iter_lora_modules()
+        if (not enabled) and any(m.merged for m in mods):
+            raise RuntimeError("Cannot disable LoRA after weights have been merged; call unmerge_lora_weights() first.")
+        for m in mods:
+            m.enabled = bool(enabled)
+
+    @torch.no_grad()
+    def merge_lora_weights(self, keep_orig: bool = False, unwrap: bool = False) -> int:
+        """Fold all tail LoRA adapters into frozen base linear weights for zero-overhead inference.
+        When `unwrap=True` (requires `keep_orig=False`), replaces `LoRALinear` with the merged `nn.Linear`
+        to eliminate Python wrapper dispatch overhead completely."""
+        if unwrap and keep_orig:
+            raise ValueError("Cannot set both unwrap=True and keep_orig=True")
+        mods = self.iter_lora_modules()
+        for m in mods:
+            m.merge(keep_orig=keep_orig)
+        if unwrap and mods:
+            for layer in self.base_model.model.layers[self.first_kv_shared:]:
+                for container in (layer.self_attn, layer.mlp):
+                    for attr, child in list(container.named_children()):
+                        if isinstance(child, LoRALinear):
+                            setattr(container, attr, child.base)
+            self._lora_merged_unwrapped = True
+        return len(mods)
+
+    @torch.no_grad()
+    def unmerge_lora_weights(self) -> int:
+        """Restore unmerged base linear weights."""
+        if getattr(self, "_lora_merged_unwrapped", False):
+            raise RuntimeError("Cannot unmerge after merge_lora_weights(unwrap=True).")
+        mods = self.iter_lora_modules()
+        for m in mods:
+            m.unmerge()
+        return len(mods)
+
+    @torch.no_grad()
+    def compute_teacher_hidden(
+        self,
+        input_ids: torch.Tensor,
+        *,
+        attention_mask: Optional[torch.Tensor] = None,
+        position_ids: Optional[torch.Tensor] = None,
+        prelude_ctx: Optional[Dict[str, object]] = None,
+    ) -> torch.Tensor:
+        """Compute unmodified full-depth frozen base teacher's final hidden state (zero LoRA, eval mode, zero extra Prelude)."""
+        if self.is_lora_merged:
+            raise RuntimeError("Cannot compute unmodified teacher hidden state while LoRA weights are merged.")
+        ctx = prelude_ctx if prelude_ctx is not None else self._run_prelude(
+            input_ids, attention_mask=attention_mask, position_ids=position_ids, use_cache=False
+        )
+        h_t = ctx["h0"].detach()  # type: ignore
+        mods = self.iter_lora_modules()
+        prev_enabled = [m.enabled for m in mods]
+        was_training = self.base_model.training
+        self.base_model.eval()
+        for m in mods:
+            m.enabled = False
+        try:
+            for b in range(self.n_blocks):
+                h_t = self._run_block_dense(b, h_t, ctx)
+        finally:
+            for m, en in zip(mods, prev_enabled):
+                m.enabled = en
+            if was_training:
+                self.base_model.train()
+        return h_t.detach()
+
     def readout_logits(self, h: torch.Tensor, step_idx: Optional[int] = None) -> torch.Tensor:
         """Apply optional per-step exit adapter, Gemma-4 final RMSNorm, tied LM head, and logit softcapping."""
         if step_idx is not None:
@@ -645,6 +759,7 @@ class Gemma4AdaptiveTail(nn.Module):
         compute_exit_logits: bool = True,
         return_step_states: bool = True,
         return_step_logits: bool = False,
+        return_prelude_ctx: bool = False,
     ) -> Dict[str, object]:
         B, T = input_ids.shape
         device = input_ids.device
@@ -690,6 +805,8 @@ class Gemma4AdaptiveTail(nn.Module):
                 out["step_states"] = h.unsqueeze(2)
             if return_step_logits:
                 out["step_logits"] = (logits if logits is not None else self.readout_logits(h, step_idx=step_idx_ro)).unsqueeze(2)
+            if return_prelude_ctx:
+                out["prelude_ctx"] = ctx
             return out
 
         # --- Adaptive arms: tail_halt and callable_tail ---
@@ -944,6 +1061,8 @@ class Gemma4AdaptiveTail(nn.Module):
                 block_probs_list.append(torch.zeros(B, T, M, dtype=torch.float32, device=device))
             out["block_choices"] = torch.stack(block_choices, dim=-1)
             out["block_probs"] = torch.stack(block_probs_list, dim=2)
+        if return_prelude_ctx:
+            out["prelude_ctx"] = ctx
         return out
 
     @torch.no_grad()
@@ -981,6 +1100,8 @@ class Gemma4AdaptiveTail(nn.Module):
                 "tokens_per_second": 0.0,
             }
 
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
         t0 = time.perf_counter()
 
         # Only the final prompt position needs tail logits for generation (dead prompt-token skipping for ALL arms)
@@ -1001,6 +1122,10 @@ class Gemma4AdaptiveTail(nn.Module):
         )
         pkv = out["past_key_values"]
         next_tok = out["logits"][:, -1, :].argmax(dim=-1, keepdim=True)  # type: ignore
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        t_prefill_end = time.perf_counter()
+        prefill_seconds = t_prefill_end - t0
 
         cur_attn_mask = attention_mask
         finished = torch.zeros(B, dtype=torch.bool, device=device)
@@ -1048,7 +1173,11 @@ class Gemma4AdaptiveTail(nn.Module):
                 gen_block_choices.append(out["block_choices"])  # type: ignore
             total_tail_toks += int(out["tail_tokens_executed"])  # type: ignore
 
-        elapsed = time.perf_counter() - t0
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        t_end = time.perf_counter()
+        elapsed = t_end - t0
+        decode_seconds = t_end - t_prefill_end
         n_gen = len(gen_tokens)
         full_ids = torch.cat([input_ids] + gen_tokens, dim=1)
         ex_steps = torch.cat(gen_exit_steps, dim=1)
@@ -1059,7 +1188,10 @@ class Gemma4AdaptiveTail(nn.Module):
             "mean_gen_steps": float((ex_steps + 1).float().mean().item()),
             "total_tail_tokens_executed": total_tail_toks,
             "elapsed_seconds": elapsed,
+            "prefill_seconds": prefill_seconds,
+            "decode_seconds": decode_seconds,
             "tokens_per_second": float((B * n_gen) / max(elapsed, 1e-9)),
+            "decode_tokens_per_second": float((B * max(0, n_gen - 1)) / max(decode_seconds, 1e-9)) if n_gen > 1 else 0.0,
         }
         if gen_block_choices:
             res["gen_block_choices"] = torch.cat(gen_block_choices, dim=1)
@@ -1128,14 +1260,23 @@ def memory_safe_stop_loss(
     target_mean_steps: Optional[float] = None,
     token_chunk_size: Optional[int] = None,
     checkpoint_readout: bool = True,
+    teacher_h: Optional[torch.Tensor] = None,
+    distill_alpha: float = 0.0,
+    distill_temp: float = 1.0,
 ) -> Dict[str, torch.Tensor]:
-    """Exact expected stop-loss with O(token_chunk_size * V) peak VRAM via activation checkpointing.
+    """Exact expected stop-loss with optional frozen-teacher KL distillation & checkpointed VRAM.
 
-    Each `(step, chunk)` readout + cross-entropy runs inside `torch.utils.checkpoint.checkpoint`
-    so autograd never retains all `S * num_chunks` `(N_chunk, V)` vocab-sized tensors simultaneously.
+    When `teacher_h` is provided and `distill_alpha > 0`, each token's per-step loss becomes
+    `(1 - distill_alpha) * CE(p_s, y) + distill_alpha * T^2 * KL(p_teacher(T) || p_s(T))`,
+    computed chunk-by-chunk inside `torch.utils.checkpoint.checkpoint` so autograd retains ZERO
+    `(N_chunk, V)` vocab-sized tensors pre-backward (and computes teacher `lm_head` only ONCE per chunk).
     """
     mask = targets != -100
     device = targets.device
+    use_distill = (teacher_h is not None) and (distill_alpha > 0.0)
+    t_inv = 1.0 / float(distill_temp)
+    t_sq = float(distill_temp) * float(distill_temp)
+
     if not mask.any():
         ref_t = out["step_states"] if "step_states" in out else out["logits"]
         zero = ref_t.sum() * 0.0  # type: ignore
@@ -1146,15 +1287,62 @@ def memory_safe_stop_loss(
             "lb": zero.detach(),
         }
 
+    def _chunk_single_loss(
+        h_chunk: torch.Tensor,
+        y_chunk: torch.Tensor,
+        ht_chunk: Optional[torch.Tensor],
+        s_idx: Optional[int],
+    ) -> torch.Tensor:
+        logits_c = model.readout_logits(h_chunk, step_idx=s_idx).float()
+        if ht_chunk is None or (not use_distill):
+            return F.cross_entropy(logits_c, y_chunk, reduction="none")
+        with torch.no_grad():
+            t_logits = model.readout_logits(ht_chunk, step_idx=None).float()
+            logp_t = F.log_softmax(t_logits * t_inv, dim=-1)
+        logp_s = F.log_softmax(logits_c * t_inv, dim=-1)
+        kl_c = F.kl_div(logp_s, logp_t, log_target=True, reduction="none").sum(dim=-1) * t_sq
+        if distill_alpha >= 1.0:
+            return kl_c
+        ce_c = F.cross_entropy(logits_c, y_chunk, reduction="none")
+        return (1.0 - distill_alpha) * ce_c + distill_alpha * kl_c
+
     # Fixed-depth arms have single readout
     if model.cfg.arm in ("lora_control", "uniform_trunc"):
-        if out.get("logits") is not None:
+        step_idx_ro = 0 if model.cfg.arm == "uniform_trunc" else None
+        if (not use_distill) and (out.get("logits") is not None):
             logits = out["logits"]  # type: ignore
             ce = F.cross_entropy(logits[mask].float(), targets[mask])
         else:
-            h_last = out["step_states"][:, :, 0, :]  # type: ignore
-            step_idx_ro = 0 if model.cfg.arm == "uniform_trunc" else None
-            ce = F.cross_entropy(model.readout_logits(h_last[mask], step_idx=step_idx_ro).float(), targets[mask])
+            h_last: torch.Tensor = out["step_states"][:, :, 0, :]  # type: ignore
+            flat_mask = mask.reshape(-1)
+            active_idx = torch.nonzero(flat_mask, as_tuple=False).squeeze(-1)
+            flat_y = targets.reshape(-1).index_select(0, active_idx)
+            D = h_last.shape[-1]
+            h_act = h_last.reshape(-1, D).index_select(0, active_idx)
+            ht_act = teacher_h.reshape(-1, D).index_select(0, active_idx) if use_distill else None  # type: ignore
+            N_act = int(active_idx.numel())
+            csize = N_act if (token_chunk_size is None or token_chunk_size >= N_act) else token_chunk_size
+            use_ckpt_f = checkpoint_readout and torch.is_grad_enabled() and h_last.requires_grad
+            chunks = []
+            for start in range(0, N_act, csize):
+                end = min(start + csize, N_act)
+                hc, yc = h_act[start:end], flat_y[start:end]
+                htc = ht_act[start:end] if ht_act is not None else None
+                if use_ckpt_f:
+                    if htc is not None:
+                        lc = grad_checkpoint(
+                            lambda _h, _y, _ht: _chunk_single_loss(_h, _y, _ht, step_idx_ro),
+                            hc, yc, htc, use_reentrant=False,
+                        )
+                    else:
+                        lc = grad_checkpoint(
+                            lambda _h, _y: _chunk_single_loss(_h, _y, None, step_idx_ro),
+                            hc, yc, use_reentrant=False,
+                        )
+                else:
+                    lc = _chunk_single_loss(hc, yc, htc, step_idx_ro)
+                chunks.append(lc)
+            ce = (torch.cat(chunks, dim=0) if len(chunks) > 1 else chunks[0]).mean()
         return {
             "loss": ce,
             "ce": ce.detach(),
@@ -1169,37 +1357,68 @@ def memory_safe_stop_loss(
     active_idx = torch.nonzero(flat_mask, as_tuple=False).squeeze(-1)
     flat_y = targets.reshape(-1).index_select(0, active_idx)
     N_act = int(active_idx.numel())
-
-    def _chunk_ce(h_chunk: torch.Tensor, y_chunk: torch.Tensor, s_idx: int) -> torch.Tensor:
-        logits_c = model.readout_logits(h_chunk, step_idx=s_idx).float()
-        return F.cross_entropy(logits_c, y_chunk, reduction="none")
-
+    csize = N_act if (token_chunk_size is None or token_chunk_size >= N_act) else token_chunk_size
     use_ckpt = checkpoint_readout and torch.is_grad_enabled() and step_states.requires_grad
 
-    ce_per_step: List[torch.Tensor] = []
-    for s in range(S):
-        h_s = step_states[:, :, s, :].reshape(-1, D).index_select(0, active_idx)
-        csize = N_act if (token_chunk_size is None or token_chunk_size >= N_act) else token_chunk_size
-        chunks = []
+    if use_distill:
+        # Compute frozen teacher log-probs ONCE per token chunk across all S steps (5x faster teacher readout;
+        # peak backward VRAM per chunk is O(S * token_chunk_size * V), zero vocab tensors retained pre-backward).
+        h_all_act = step_states.reshape(-1, S, D).index_select(0, active_idx)  # (N_act, S, D)
+        ht_act = teacher_h.reshape(-1, D).index_select(0, active_idx)         # type: ignore  (N_act, D)
+
+        def _chunk_all_steps(h_cs: torch.Tensor, y_c: torch.Tensor, ht_c: torch.Tensor) -> torch.Tensor:
+            with torch.no_grad():
+                t_logits = model.readout_logits(ht_c, step_idx=None).float()
+                logp_t = F.log_softmax(t_logits * t_inv, dim=-1)
+            step_losses = []
+            for s in range(S):
+                logits_c = model.readout_logits(h_cs[:, s, :], step_idx=s).float()
+                logp_s = F.log_softmax(logits_c * t_inv, dim=-1)
+                kl_c = F.kl_div(logp_s, logp_t, log_target=True, reduction="none").sum(dim=-1) * t_sq
+                if distill_alpha >= 1.0:
+                    step_losses.append(kl_c)
+                else:
+                    ce_c = F.cross_entropy(logits_c, y_c, reduction="none")
+                    step_losses.append((1.0 - distill_alpha) * ce_c + distill_alpha * kl_c)
+            return torch.stack(step_losses, dim=-1)  # (csize, S)
+
+        chunks_2d = []
         for start in range(0, N_act, csize):
             end = min(start + csize, N_act)
-            hc, yc = h_s[start:end], flat_y[start:end]
+            h_cs, yc, htc = h_all_act[start:end], flat_y[start:end], ht_act[start:end]
             if use_ckpt:
-                # Recompute (csize, V) logits during backward -> peak vocab VRAM stays O(csize * V)!
-                ce_c = grad_checkpoint(lambda _h, _y, _s=s: _chunk_ce(_h, _y, _s), hc, yc, use_reentrant=False)
+                c2d = grad_checkpoint(_chunk_all_steps, h_cs, yc, htc, use_reentrant=False)
             else:
-                ce_c = _chunk_ce(hc, yc, s)
-            chunks.append(ce_c)
-        ce_per_step.append(torch.cat(chunks, dim=0) if len(chunks) > 1 else chunks[0])
-    ce_steps = torch.stack(ce_per_step, dim=-1)  # (N_act, S)
+                c2d = _chunk_all_steps(h_cs, yc, htc)
+            chunks_2d.append(c2d)
+        ce_steps = torch.cat(chunks_2d, dim=0) if len(chunks_2d) > 1 else chunks_2d[0]  # (N_act, S)
+    else:
+        ce_per_step: List[torch.Tensor] = []
+        for s in range(S):
+            h_s = step_states[:, :, s, :].reshape(-1, D).index_select(0, active_idx)
+            chunks = []
+            for start in range(0, N_act, csize):
+                end = min(start + csize, N_act)
+                hc, yc = h_s[start:end], flat_y[start:end]
+                if use_ckpt:
+                    # Recompute (csize, V) logits during backward -> peak vocab VRAM stays O(csize * V)!
+                    ce_c = grad_checkpoint(lambda _h, _y, _s=s: _chunk_single_loss(_h, _y, None, _s), hc, yc, use_reentrant=False)
+                else:
+                    ce_c = _chunk_single_loss(hc, yc, None, s)
+                chunks.append(ce_c)
+            ce_per_step.append(torch.cat(chunks, dim=0) if len(chunks) > 1 else chunks[0])
+        ce_steps = torch.stack(ce_per_step, dim=-1)  # (N_act, S)
 
     lb = tail_load_balance_loss(out, mask, halt_stage=halt_stage) if lb_weight > 0.0 else torch.zeros((), device=device)
 
     if not halt_stage:
         s_base = min(model.n_blocks - 1, S - 1)
         ce = ce_steps[:, s_base].mean()
-        if deep_supervision and s_base > 0:
-            ce = (1.0 - stage1_ds_weight) * ce + stage1_ds_weight * ce_steps[:, :s_base].mean()
+        if deep_supervision and S > 1:
+            # Supervise ALL non-base steps (both early exits < s_base AND repeat steps > s_base)
+            # so repeat_gate and repeat exit adapters receive clean Stage-1 gradients!
+            other_cols = [i for i in range(S) if i != s_base]
+            ce = (1.0 - stage1_ds_weight) * ce + stage1_ds_weight * ce_steps[:, other_cols].mean()
         total = ce + lb_weight * lb
         return {
             "loss": total,
@@ -1283,7 +1502,7 @@ def estimate_gemma4_tail_flops_per_token(
     n_q = int(tcfg.num_attention_heads)
     ple_d = int(getattr(tcfg, "hidden_size_per_layer_input", 0) or 0)
     sw = int(getattr(tcfg, "sliding_window", seq_len) or seq_len)
-    r = model.cfg.lora_rank if include_lora else 0
+    r = model.cfg.lora_rank if (include_lora and not model.is_lora_merged) else 0
     V = int(tcfg.vocab_size)
     T = max(1, int(seq_len))
 

@@ -146,8 +146,11 @@ def analyze_e16b(results_dir: str, *, n_boot: int = 10000, seed: int = 42) -> Di
         b1_sp = (lora_b1 / b1) if (lora_b1 and b1) else None
         b8_sp = (lora_b8 / b8) if (lora_b8 and b8) else None
         tf_raw = d.get("train_fwd_flops_per_tok", 0.0)
-        tf_per_tok = float(tf_raw["total_flops"]) if isinstance(tf_raw, dict) else float(tf_raw)
-        train_flops_total = tf_per_tok * float(d.get("total_train_tokens", 0)) * 3.0
+        if isinstance(tf_raw, dict) and "train_total_flops_per_tok" in tf_raw:
+            train_flops_total = float(tf_raw["train_total_flops_per_tok"]) * float(d.get("total_train_tokens", 0))
+        else:
+            tf_per_tok = float(tf_raw["total_flops"]) if isinstance(tf_raw, dict) else float(tf_raw)
+            train_flops_total = tf_per_tok * float(d.get("total_train_tokens", 0)) * 3.0
         arm_rows.append({
             "arm": name,
             "arm_type": d["args"]["arm"],
@@ -168,12 +171,34 @@ def analyze_e16b(results_dir: str, *, n_boot: int = 10000, seed: int = 42) -> Di
             "block_exec_freq": pr.get("block_exec_freq"),
         })
 
-    # 2. Build static Pareto curve: uniform_trunc_{2,3,4} + lora_control (token-matched)
-    static_curve: List[Tuple[float, np.ndarray, str]] = []
-    for sname in ("uniform_trunc_2", "uniform_trunc_3", "uniform_trunc_4", "lora_control"):
-        if sname in arms:
-            pr = arms[sname]["eval"]["primary"]
-            static_curve.append((float(pr["active_non_readout_flops"]), np.asarray(pr["chunk_nlls"]), sname))
+    # 2. Build static Pareto curves dynamically (supporting both CE and KL arms + E2B/E4B block counts)
+    def _build_static_curve(is_kl: bool) -> List[Tuple[float, np.ndarray, str]]:
+        pts: List[Tuple[float, np.ndarray, str]] = []
+        for sname, sd in arms.items():
+            arm_t = sd["args"]["arm"]
+            sd_kl = float(sd["args"].get("distill_alpha", 0.0)) > 0.0
+            if arm_t == "uniform_trunc" and ("flopmatch" not in sname) and (sd_kl == is_kl):
+                pr = sd["eval"]["primary"]
+                pts.append((float(pr["active_non_readout_flops"]), np.asarray(pr["chunk_nlls"]), sname))
+            elif (not is_kl) and sname == "lora_control":
+                pr = sd["eval"]["primary"]
+                pts.append((float(pr["active_non_readout_flops"]), np.asarray(pr["chunk_nlls"]), sname))
+        if is_kl:
+            # Pure-KL upper anchor: unmodified base model (KL = 0 at full M blocks)
+            for sd in arms.values():
+                bu = sd["eval"].get("base_unmodified")
+                if bu is not None and "chunk_nlls" in bu:
+                    ref_fl = max((float(x["eval"]["primary"]["active_non_readout_flops"]) for x in arms.values()), default=0.0)
+                    if "lora_control" in arms:
+                        ref_fl = float(arms["lora_control"]["eval"]["primary"]["active_non_readout_flops"])
+                    elif ref_fl > 0.0:
+                        pass
+                    pts.append((ref_fl, np.asarray(bu["chunk_nlls"]), "base_unmodified"))
+                    break
+        return pts
+
+    static_curve_ce = _build_static_curve(is_kl=False)
+    static_curve_kl = _build_static_curve(is_kl=True)
 
     # Build deepsup_delta curve (eval_delta_curve across taus)
     deepsup_curve: List[Tuple[float, np.ndarray, str]] = []
@@ -204,8 +229,10 @@ def analyze_e16b(results_dir: str, *, n_boot: int = 10000, seed: int = 42) -> Di
             "active_non_readout_gflops": fl / 1e9,
         }
 
-        # vs static Pareto interpolation
-        st_interp = interpolate_paired_curve(fl, static_curve)
+        # vs static Pareto interpolation (strictly matching KL vs CE regimes!)
+        arm_is_kl = float(d["args"].get("distill_alpha", 0.0)) > 0.0
+        sc_use = static_curve_kl if (arm_is_kl and len(static_curve_kl) >= 2) else static_curve_ce
+        st_interp = interpolate_paired_curve(fl, sc_use)
         if st_interp is not None:
             ref_cn, desc = st_interp
             ci = paired_bootstrap_ci(cn, ref_cn, n_boot=n_boot, seed=seed)
