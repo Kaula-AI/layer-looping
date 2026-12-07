@@ -1,6 +1,6 @@
 # E16b Phase 2 Pre-Registration: Self-Distilled Zero-KV-Mismatch Adaptive Tails (Paper 2 — ICML / Feb 2027 Target)
 
-*Status: **RED-TEAMED & READY TO FREEZE UPON TYLER'S APPROVAL (2026-12-06)** — Built on Phase 1's `GO` verdict (`HEAD = b095c6c`, `google/gemma-4-E2B`). Independently red-teamed by read-only subagent `dc73d85d-2eec-4cad-b26a-50167a50df22`; all 12 findings resolved below.*
+*Status: **FROZEN (2026-12-06)** — Tyler approved git push + Phase 2a RunPod execution (~$6.60–$7.70 on 1× A100-SXM4-80GB). Built on Phase 1's `GO` verdict (`HEAD = b095c6c`, `google/gemma-4-E2B`). Independently red-teamed by read-only subagent `dc73d85d-2eec-4cad-b26a-50167a50df22`; all 12 findings resolved below.*
 
 ---
 
