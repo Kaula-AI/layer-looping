@@ -1,0 +1,12 @@
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  28%|██▊       | 552/1951 [00:00<00:00, 5404.41it/s]Loading weights:  56%|█████▌    | 1093/1951 [00:00<00:00, 4195.10it/s]Loading weights:  79%|███████▉  | 1547/1951 [00:00<00:00, 4322.75it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4516.53it/s]
+[BENCH] Merged & unwrapped 100 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] p1_tail_halt_p0.10_merged: acc_norm=0.452 layers=33.4
+[BENCH mmlu          ] p1_tail_halt_p0.10_merged: acc_norm=0.508 layers=34.5
+[BENCH hellaswag     ] p1_tail_halt_p0.10_merged: acc_norm=0.714 layers=32.4
+[BENCH gsm8k         ] p1_tail_halt_p0.10_merged: acc=0.253 layers=26.4 B1=74.52ms/tok

@@ -1,0 +1,178 @@
+=== [E16b-P2a] Environment & GPU check (08:55:57 UTC) ===
+torch: 2.9.1+cu128 cuda: True gpu: NVIDIA A100-SXM4-80GB vram_gb: 85.1
+transformers: 5.26.0
+=== [SKIP] tune_ut3_kl_lr2e-4 (results.json exists) ===
+=== [SKIP] tune_halt_kl_lr2e-4 (results.json exists) ===
+=== [SKIP] tune_ut3_kl_lr4e-4 (results.json exists) ===
+=== [SKIP] tune_halt_kl_lr4e-4 (results.json exists) ===
+=== [SKIP] tune_ut3_kl_lr8e-4 (results.json exists) ===
+=== [SKIP] tune_halt_kl_lr8e-4 (results.json exists) ===
+=== Selected KL tuning LRs: ut3_kl=0.0008, halt_kl=0.0008 ===
+=== [SKIP] tune_halt_kl_p0.05 (results.json exists) ===
+=== [SKIP] tune_halt_kl_p0.30 (results.json exists) ===
+=== [SKIP] tune_halt_kl_p0.50 (results.json exists) ===
+KL penalty screen (pen -> steps, tune_nll): [(0.05, (5.0, 2.032496064901352)), (0.15, (4.812362536656892, 2.0413513304665685)), (0.3, (3.681864002932551, 2.1890240041539073)), (0.5, (3.222255315249267, 2.3554043816402555))]
+=== Selected KL compute prices: PEN_LO=0.3, PEN_MID=0.5 ===
+=== [SKIP] uniform_trunc_2_kl (results.json exists) ===
+=== [SKIP] uniform_trunc_3_kl (results.json exists) ===
+=== [SKIP] uniform_trunc_4_kl (results.json exists) ===
+=== [SKIP] uniform_trunc_3_kl_fm (results.json exists) ===
+=== [SKIP] deepsup_delta_kl (results.json exists) ===
+=== [WIDE-TAU SWEEP] deepsup_delta_kl (08:56:02 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  33%|███▎      | 636/1951 [00:00<00:00, 6355.10it/s]Loading weights:  65%|██████▌   | 1272/1951 [00:00<00:00, 5141.25it/s]Loading weights:  92%|█████████▏| 1801/1951 [00:00<00:00, 5086.36it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5140.44it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+=== Wide Hidden-Delta Curve ===
+  tau_0.5    | nll=2.1451 | steps=4.555 | non_ro_gflops=3.689
+  tau_0.7    | nll=2.2422 | steps=4.072 | non_ro_gflops=3.425
+  tau_0.9    | nll=2.2752 | steps=4.013 | non_ro_gflops=3.393
+  tau_1.1    | nll=2.2865 | steps=3.997 | non_ro_gflops=3.384
+  tau_1.3    | nll=3.4871 | steps=1.560 | non_ro_gflops=2.052
+  tau_1.6    | nll=3.7823 | steps=1.000 | non_ro_gflops=1.747
+  tau_2.0    | nll=3.7835 | steps=1.000 | non_ro_gflops=1.747
+  tau_2.5    | nll=3.7835 | steps=1.000 | non_ro_gflops=1.747
+  tau_3.0    | nll=3.7835 | steps=1.000 | non_ro_gflops=1.747
+=== Logit-Entropy Early-Exit Curve (note multi-readout total FLOPs!) ===
+  ent_0.2    | nll=2.1073 | steps=4.578 | non_ro_gflops=3.701 | total_gflops=7.395
+  ent_0.5    | nll=2.1183 | steps=4.371 | non_ro_gflops=3.588 | total_gflops=7.115
+  ent_1.0    | nll=2.1516 | steps=4.077 | non_ro_gflops=3.428 | total_gflops=6.718
+  ent_1.5    | nll=2.2015 | steps=3.784 | non_ro_gflops=3.268 | total_gflops=6.321
+  ent_2.0    | nll=2.2796 | steps=3.452 | non_ro_gflops=3.086 | total_gflops=5.872
+  ent_2.5    | nll=2.3812 | steps=3.091 | non_ro_gflops=2.889 | total_gflops=5.383
+  ent_3.0    | nll=2.4947 | steps=2.785 | non_ro_gflops=2.722 | total_gflops=4.969
+=== [SKIP] tail_halt_kl_lo (results.json exists) ===
+=== [SKIP] tail_halt_kl_mid (results.json exists) ===
+=== [SKIP] tail_repeat_s7 (results.json exists) ===
+=== [BENCH] base (08:56:54 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  28%|██▊       | 541/1951 [00:00<00:00, 5382.68it/s]Loading weights:  55%|█████▌    | 1080/1951 [00:00<00:00, 4192.71it/s]Loading weights:  78%|███████▊  | 1516/1951 [00:00<00:00, 3992.48it/s]Loading weights:  99%|█████████▊| 1923/1951 [00:00<00:00, 3964.84it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4101.33it/s]
+Generating train split:   0%|          | 0/1119 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1119/1119 [00:00<00:00, 108752.37 examples/s]
+Generating test split:   0%|          | 0/1172 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 1172/1172 [00:00<00:00, 193061.20 examples/s]
+Generating validation split:   0%|          | 0/299 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 299/299 [00:00<00:00, 81429.58 examples/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] base: acc_norm=0.498 layers=35.0
+Generating test split:   0%|          | 0/14042 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 14042/14042 [00:00<00:00, 348233.70 examples/s]
+Generating validation split:   0%|          | 0/1531 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 1531/1531 [00:00<00:00, 203346.51 examples/s]
+Generating dev split:   0%|          | 0/285 [00:00<?, ? examples/s]Generating dev split: 100%|██████████| 285/285 [00:00<00:00, 69909.15 examples/s]
+Generating auxiliary_train split:   0%|          | 0/99842 [00:00<?, ? examples/s]Generating auxiliary_train split:  12%|█▏        | 12000/99842 [00:00<00:00, 107635.72 examples/s]Generating auxiliary_train split:  31%|███       | 31000/99842 [00:00<00:00, 152884.82 examples/s]Generating auxiliary_train split:  51%|█████     | 51000/99842 [00:00<00:00, 169850.27 examples/s]Generating auxiliary_train split:  73%|███████▎  | 73000/99842 [00:00<00:00, 186677.71 examples/s]Generating auxiliary_train split: 100%|██████████| 99842/99842 [00:00<00:00, 198671.48 examples/s]
+[BENCH mmlu          ] base: acc_norm=0.558 layers=35.0
+Generating train split:   0%|          | 0/39905 [00:00<?, ? examples/s]Generating train split:  63%|██████▎   | 25000/39905 [00:00<00:00, 248352.37 examples/s]Generating train split: 100%|██████████| 39905/39905 [00:00<00:00, 251054.78 examples/s]
+Generating test split:   0%|          | 0/10003 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 10003/10003 [00:00<00:00, 241325.37 examples/s]
+Generating validation split:   0%|          | 0/10042 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 10042/10042 [00:00<00:00, 236329.97 examples/s]
+[BENCH hellaswag     ] base: acc_norm=0.722 layers=35.0
+Generating train split:   0%|          | 0/7473 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 7473/7473 [00:00<00:00, 457517.02 examples/s]
+Generating test split:   0%|          | 0/1319 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 1319/1319 [00:00<00:00, 324094.14 examples/s]
+[BENCH gsm8k         ] base: acc=0.227 layers=35.0 B1=94.90ms/tok
+=== [BENCH] p1_uniform_trunc_4_merged (09:34:07 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  38%|███▊      | 745/1951 [00:00<00:00, 7410.48it/s]Loading weights:  76%|███████▌  | 1487/1951 [00:00<00:00, 6776.16it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 6916.18it/s]
+[BENCH] Merged & unwrapped 80 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] p1_uniform_trunc_4_merged: acc_norm=0.418 layers=31.0
+[BENCH mmlu          ] p1_uniform_trunc_4_merged: acc_norm=0.468 layers=31.0
+[BENCH hellaswag     ] p1_uniform_trunc_4_merged: acc_norm=0.690 layers=31.0
+[BENCH gsm8k         ] p1_uniform_trunc_4_merged: acc=0.260 layers=31.0 B1=79.78ms/tok
+=== [BENCH] p1_tail_halt_p0.10_merged (10:06:43 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  28%|██▊       | 552/1951 [00:00<00:00, 5404.41it/s]Loading weights:  56%|█████▌    | 1093/1951 [00:00<00:00, 4195.10it/s]Loading weights:  79%|███████▉  | 1547/1951 [00:00<00:00, 4322.75it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4516.53it/s]
+[BENCH] Merged & unwrapped 100 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] p1_tail_halt_p0.10_merged: acc_norm=0.452 layers=33.4
+[BENCH mmlu          ] p1_tail_halt_p0.10_merged: acc_norm=0.508 layers=34.5
+[BENCH hellaswag     ] p1_tail_halt_p0.10_merged: acc_norm=0.714 layers=32.4
+[BENCH gsm8k         ] p1_tail_halt_p0.10_merged: acc=0.253 layers=26.4 B1=74.52ms/tok
+=== [BENCH] p1_tail_halt_p0.25_merged (10:41:32 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  31%|███       | 599/1951 [00:00<00:00, 5987.85it/s]Loading weights:  61%|██████▏   | 1198/1951 [00:00<00:00, 4726.24it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5748.56it/s]
+[BENCH] Merged & unwrapped 100 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] p1_tail_halt_p0.25_merged: acc_norm=0.440 layers=30.8
+[BENCH mmlu          ] p1_tail_halt_p0.25_merged: acc_norm=0.392 layers=30.3
+[BENCH hellaswag     ] p1_tail_halt_p0.25_merged: acc_norm=0.690 layers=29.3
+[BENCH gsm8k         ] p1_tail_halt_p0.25_merged: acc=0.220 layers=23.5 B1=40.66ms/tok
+=== [BENCH] uniform_trunc_3_kl (11:00:42 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  28%|██▊       | 555/1951 [00:00<00:00, 5540.82it/s]Loading weights:  57%|█████▋    | 1110/1951 [00:00<00:00, 4707.79it/s]Loading weights:  82%|████████▏ | 1592/1951 [00:00<00:00, 4748.58it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4917.54it/s]
+[BENCH] Merged & unwrapped 60 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] uniform_trunc_3_kl: acc_norm=0.370 layers=27.0
+[BENCH mmlu          ] uniform_trunc_3_kl: acc_norm=0.294 layers=27.0
+[BENCH hellaswag     ] uniform_trunc_3_kl: acc_norm=0.616 layers=27.0
+[BENCH gsm8k         ] uniform_trunc_3_kl: acc=0.147 layers=27.0 B1=41.59ms/tok
+=== [BENCH] uniform_trunc_4_kl (11:16:48 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  34%|███▍      | 664/1951 [00:00<00:00, 6638.88it/s]Loading weights:  68%|██████▊   | 1328/1951 [00:00<00:00, 5524.49it/s]Loading weights:  97%|█████████▋| 1893/1951 [00:00<00:00, 5230.35it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5400.07it/s]
+[BENCH] Merged & unwrapped 80 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] uniform_trunc_4_kl: acc_norm=0.450 layers=31.0
+[BENCH mmlu          ] uniform_trunc_4_kl: acc_norm=0.538 layers=31.0
+[BENCH hellaswag     ] uniform_trunc_4_kl: acc_norm=0.694 layers=31.0
+[BENCH gsm8k         ] uniform_trunc_4_kl: acc=0.207 layers=31.0 B1=48.60ms/tok
+=== [BENCH] tail_halt_kl_lo (11:35:44 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  28%|██▊       | 555/1951 [00:00<00:00, 5548.48it/s]Loading weights:  57%|█████▋    | 1110/1951 [00:00<00:00, 4529.42it/s]Loading weights:  82%|████████▏ | 1592/1951 [00:00<00:00, 4647.03it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4941.14it/s]
+[BENCH] Merged & unwrapped 100 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] tail_halt_kl_lo: acc_norm=0.430 layers=29.3
+[BENCH mmlu          ] tail_halt_kl_lo: acc_norm=0.258 layers=20.7
+[BENCH hellaswag     ] tail_halt_kl_lo: acc_norm=0.682 layers=27.3
+[BENCH gsm8k         ] tail_halt_kl_lo: acc=0.120 layers=21.6 B1=37.15ms/tok
+=== [BENCH] tail_halt_kl_mid (11:52:06 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  32%|███▏      | 615/1951 [00:00<00:00, 6134.37it/s]Loading weights:  63%|██████▎   | 1229/1951 [00:00<00:00, 5435.72it/s]Loading weights:  91%|█████████ | 1778/1951 [00:00<00:00, 5304.09it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5430.07it/s]
+[BENCH] Merged & unwrapped 100 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] tail_halt_kl_mid: acc_norm=0.358 layers=26.3
+[BENCH mmlu          ] tail_halt_kl_mid: acc_norm=0.216 layers=19.0
+[BENCH hellaswag     ] tail_halt_kl_mid: acc_norm=0.620 layers=24.5
+[BENCH gsm8k         ] tail_halt_kl_mid: acc=0.053 layers=20.6 B1=35.90ms/tok
+=== [BENCH] tail_repeat_s7 (12:10:59 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  29%|██▉       | 565/1951 [00:00<00:00, 5596.88it/s]Loading weights:  58%|█████▊    | 1125/1951 [00:00<00:00, 5202.23it/s]Loading weights:  84%|████████▍ | 1647/1951 [00:00<00:00, 5152.39it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 5185.28it/s]
+[BENCH] Merged & unwrapped 100 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] tail_repeat_s7: acc_norm=0.466 layers=34.3
+[BENCH mmlu          ] tail_repeat_s7: acc_norm=0.526 layers=34.9
+[BENCH hellaswag     ] tail_repeat_s7: acc_norm=0.722 layers=34.0
+[BENCH gsm8k         ] tail_repeat_s7: acc=0.287 layers=28.9 B1=49.87ms/tok
+=== E16b Phase 2a COMPLETE (12:32:49 UTC) ===

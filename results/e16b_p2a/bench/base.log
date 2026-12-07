@@ -1,0 +1,27 @@
+Traceback (most recent call last):
+  File "/workspace/layer-looping/callable_blocks/eval_gemma4_bench.py", line 23, in <module>
+    from scipy.stats import binomtest
+ModuleNotFoundError: No module named 'scipy'
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  28%|██▊       | 541/1951 [00:00<00:00, 5382.68it/s]Loading weights:  55%|█████▌    | 1080/1951 [00:00<00:00, 4192.71it/s]Loading weights:  78%|███████▊  | 1516/1951 [00:00<00:00, 3992.48it/s]Loading weights:  99%|█████████▊| 1923/1951 [00:00<00:00, 3964.84it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4101.33it/s]
+Generating train split:   0%|          | 0/1119 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 1119/1119 [00:00<00:00, 108752.37 examples/s]
+Generating test split:   0%|          | 0/1172 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 1172/1172 [00:00<00:00, 193061.20 examples/s]
+Generating validation split:   0%|          | 0/299 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 299/299 [00:00<00:00, 81429.58 examples/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] base: acc_norm=0.498 layers=35.0
+Generating test split:   0%|          | 0/14042 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 14042/14042 [00:00<00:00, 348233.70 examples/s]
+Generating validation split:   0%|          | 0/1531 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 1531/1531 [00:00<00:00, 203346.51 examples/s]
+Generating dev split:   0%|          | 0/285 [00:00<?, ? examples/s]Generating dev split: 100%|██████████| 285/285 [00:00<00:00, 69909.15 examples/s]
+Generating auxiliary_train split:   0%|          | 0/99842 [00:00<?, ? examples/s]Generating auxiliary_train split:  12%|█▏        | 12000/99842 [00:00<00:00, 107635.72 examples/s]Generating auxiliary_train split:  31%|███       | 31000/99842 [00:00<00:00, 152884.82 examples/s]Generating auxiliary_train split:  51%|█████     | 51000/99842 [00:00<00:00, 169850.27 examples/s]Generating auxiliary_train split:  73%|███████▎  | 73000/99842 [00:00<00:00, 186677.71 examples/s]Generating auxiliary_train split: 100%|██████████| 99842/99842 [00:00<00:00, 198671.48 examples/s]
+[BENCH mmlu          ] base: acc_norm=0.558 layers=35.0
+Generating train split:   0%|          | 0/39905 [00:00<?, ? examples/s]Generating train split:  63%|██████▎   | 25000/39905 [00:00<00:00, 248352.37 examples/s]Generating train split: 100%|██████████| 39905/39905 [00:00<00:00, 251054.78 examples/s]
+Generating test split:   0%|          | 0/10003 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 10003/10003 [00:00<00:00, 241325.37 examples/s]
+Generating validation split:   0%|          | 0/10042 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 10042/10042 [00:00<00:00, 236329.97 examples/s]
+[BENCH hellaswag     ] base: acc_norm=0.722 layers=35.0
+Generating train split:   0%|          | 0/7473 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 7473/7473 [00:00<00:00, 457517.02 examples/s]
+Generating test split:   0%|          | 0/1319 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 1319/1319 [00:00<00:00, 324094.14 examples/s]
+[BENCH gsm8k         ] base: acc=0.227 layers=35.0 B1=94.90ms/tok

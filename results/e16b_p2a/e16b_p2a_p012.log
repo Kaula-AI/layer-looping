@@ -1,0 +1,60 @@
+=== Waiting for existing Stage C2 (PID 7091) to finish (12:28:40 UTC) ===
+=== Stage C2 finished (12:32:50 UTC); starting tail_halt_kl_p0.12 ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  29%|██▉       | 574/1951 [00:00<00:00, 5734.80it/s]Loading weights:  59%|█████▉    | 1148/1951 [00:00<00:00, 4480.67it/s]Loading weights:  83%|████████▎ | 1613/1951 [00:00<00:00, 4309.61it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4413.47it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+{"step": 0, "loss": 5.2733, "ce": 5.2733, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 6.53}
+{"step": 40, "loss": 1.16099, "ce": 1.16099, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 257.08}
+{"step": 80, "loss": 0.87929, "ce": 0.87929, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 507.63}
+{"step": 120, "loss": 0.68573, "ce": 0.68573, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 758.52}
+{"step": 160, "loss": 0.56248, "ce": 0.56248, "expected_steps": 5.0, "halt_stage": false, "elapsed_sec": 1010.03}
+{"step": 200, "loss": 1.10514, "ce": 0.46043, "expected_steps": 4.4042, "halt_stage": true, "elapsed_sec": 1261.73}
+{"step": 240, "loss": 0.67557, "ce": 0.06233, "expected_steps": 4.1977, "halt_stage": true, "elapsed_sec": 1514.06}
+{"step": 280, "loss": 0.64899, "ce": 0.06233, "expected_steps": 4.0059, "halt_stage": true, "elapsed_sec": 1766.95}
+{"step": 320, "loss": 0.61431, "ce": 0.06212, "expected_steps": 3.7578, "halt_stage": true, "elapsed_sec": 2017.71}
+{"step": 360, "loss": 0.64131, "ce": 0.0648, "expected_steps": 3.8917, "halt_stage": true, "elapsed_sec": 2268.47}
+{"step": 399, "loss": 0.63736, "ce": 0.06857, "expected_steps": 3.8586, "halt_stage": true, "elapsed_sec": 2513.54}
+fatal: not a git repository (or any of the parent directories): .git
+[DONE] arm=tail_halt nll=2.1011 steps=3.86 B1_dec=55.396ms/tok -> /workspace/layer-looping/results/e16b_p2a/tail_halt_kl_p0.12/results.json
+=== Running Stage C2 merged benchmark for tail_halt_kl_p0.12 (13:20:00 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  30%|███       | 590/1951 [00:00<00:00, 5883.71it/s]Loading weights:  60%|██████    | 1179/1951 [00:00<00:00, 4777.95it/s]Loading weights:  86%|████████▌ | 1670/1951 [00:00<00:00, 4451.87it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4564.91it/s]
+[BENCH] Merged & unwrapped 100 LoRA modules into frozen tail weights for zero-overhead decode
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[BENCH arc_challenge ] tail_halt_kl_p0.12: acc_norm=0.464 layers=33.1
+[BENCH mmlu          ] tail_halt_kl_p0.12: acc_norm=0.536 layers=35.0
+[BENCH hellaswag     ] tail_halt_kl_p0.12: acc_norm=0.710 layers=31.5
+[BENCH gsm8k         ] tail_halt_kl_p0.12: acc=0.207 layers=24.8 B1=41.87ms/tok
+=== Running back-to-back quiet-host B=1 latency verification (13:38:06 UTC) ===
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  27%|██▋       | 534/1951 [00:00<00:00, 5315.60it/s]Loading weights:  55%|█████▍    | 1066/1951 [00:00<00:00, 4453.38it/s]Loading weights:  78%|███████▊  | 1521/1951 [00:00<00:00, 4235.84it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4432.53it/s]
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:559: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_causal_mask`. Use `cache` instead.
+  "full_attention": create_causal_mask(**mask_kwargs),
+/workspace/layer-looping/callable_blocks/gemma4_tail.py:560: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `create_sliding_window_causal_mask`. Use `cache` instead.
+  "sliding_attention": create_sliding_window_causal_mask(**mask_kwargs),
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_layers.py:124: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Gemma4TextDecoderLayer.forward`. Use `cache` instead.
+  return forward(self, *args, **kwargs)
+[QUIET-B1] base                        : pure=53.97ms/tok layers=35.0
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  27%|██▋       | 523/1951 [00:00<00:00, 5211.23it/s]Loading weights:  54%|█████▎    | 1045/1951 [00:00<00:00, 4348.63it/s]Loading weights:  76%|███████▋  | 1489/1951 [00:00<00:00, 4218.13it/s]Loading weights:  99%|█████████▉| 1934/1951 [00:00<00:00, 4291.51it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4360.18it/s]
+[QUIET-B1] uniform_trunc_4_kl          : pure=50.11ms/tok layers=31.0
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  27%|██▋       | 530/1951 [00:00<00:00, 5276.38it/s]Loading weights:  54%|█████▍    | 1058/1951 [00:00<00:00, 4522.40it/s]Loading weights:  78%|███████▊  | 1518/1951 [00:00<00:00, 4345.30it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4618.04it/s]
+[QUIET-B1] uniform_trunc_3_kl          : pure=44.86ms/tok layers=27.0
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  27%|██▋       | 535/1951 [00:00<00:00, 5338.54it/s]Loading weights:  55%|█████▍    | 1069/1951 [00:00<00:00, 4282.77it/s]Loading weights:  77%|███████▋  | 1511/1951 [00:00<00:00, 4098.61it/s]Loading weights:  99%|█████████▉| 1927/1951 [00:00<00:00, 4083.20it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4211.92it/s]
+[QUIET-B1] p1_tail_halt_p0.10_merged   : pure=46.28ms/tok layers=26.8
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  34%|███▍      | 664/1951 [00:00<00:00, 6637.65it/s]Loading weights:  68%|██████▊   | 1332/1951 [00:00<00:00, 6643.03it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 6684.20it/s]
+[QUIET-B1] p1_tail_halt_p0.25_merged   : pure=41.09ms/tok layers=23.7
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  27%|██▋       | 528/1951 [00:00<00:00, 5277.71it/s]Loading weights:  54%|█████▍    | 1056/1951 [00:00<00:00, 4272.77it/s]Loading weights:  77%|███████▋  | 1496/1951 [00:00<00:00, 4183.69it/s]Loading weights:  98%|█████████▊| 1921/1951 [00:00<00:00, 4175.37it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4270.81it/s]
+[QUIET-B1] tail_halt_kl_p0.12          : pure=44.39ms/tok layers=25.7
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  29%|██▉       | 561/1951 [00:00<00:00, 5609.62it/s]Loading weights:  58%|█████▊    | 1122/1951 [00:00<00:00, 4430.92it/s]Loading weights:  81%|████████  | 1581/1951 [00:00<00:00, 4312.82it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4384.54it/s]
+[QUIET-B1] tail_halt_kl_lo             : pure=39.19ms/tok layers=22.2
+Loading weights:   0%|          | 0/1951 [00:00<?, ?it/s]Loading weights:  27%|██▋       | 520/1951 [00:00<00:00, 5161.71it/s]Loading weights:  53%|█████▎    | 1037/1951 [00:00<00:00, 4522.23it/s]Loading weights:  77%|███████▋  | 1495/1951 [00:00<00:00, 4394.97it/s]Loading weights:  99%|█████████▉| 1937/1951 [00:00<00:00, 4323.90it/s]Loading weights: 100%|██████████| 1951/1951 [00:00<00:00, 4418.04it/s]
+[QUIET-B1] tail_halt_kl_mid            : pure=37.29ms/tok layers=20.7
+=== QUIET-B1 DONE ===
+=== ALL PHASE 2a EXTENSION COMPLETE (13:44:59 UTC) ===
