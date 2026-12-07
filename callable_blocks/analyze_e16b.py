@@ -200,13 +200,19 @@ def analyze_e16b(results_dir: str, *, n_boot: int = 10000, seed: int = 42) -> Di
     static_curve_ce = _build_static_curve(is_kl=False)
     static_curve_kl = _build_static_curve(is_kl=True)
 
-    # Build deepsup_delta curve (eval_delta_curve across taus)
-    deepsup_curve: List[Tuple[float, np.ndarray, str]] = []
-    if "deepsup_delta" in arms:
-        dc = arms["deepsup_delta"]["eval"].get("eval_delta_curve", {})
-        for tau_k, entry in dc.items():
-            if "chunk_nlls" in entry and "active_non_readout_flops" in entry:
-                deepsup_curve.append((float(entry["active_non_readout_flops"]), np.asarray(entry["chunk_nlls"]), f"deepsup({tau_k})"))
+    # Build deepsup_delta curves separately for CE and KL regimes
+    def _build_deepsup_curve(is_kl: bool) -> List[Tuple[float, np.ndarray, str]]:
+        pts: List[Tuple[float, np.ndarray, str]] = []
+        for sname, sd in arms.items():
+            if sd["args"]["arm"] == "deepsup_delta" and (float(sd["args"].get("distill_alpha", 0.0)) > 0.0) == is_kl:
+                dc = sd["eval"].get("eval_delta_curve", {})
+                for tau_k, entry in dc.items():
+                    if "chunk_nlls" in entry and "active_non_readout_flops" in entry:
+                        pts.append((float(entry["active_non_readout_flops"]), np.asarray(entry["chunk_nlls"]), f"{sname}({tau_k})"))
+        return pts
+
+    deepsup_curve_ce = _build_deepsup_curve(is_kl=False)
+    deepsup_curve_kl = _build_deepsup_curve(is_kl=True)
 
     # Build tail_halt curve for callable_tail comparison
     tail_halt_curve: List[Tuple[float, np.ndarray, str]] = []
@@ -239,9 +245,10 @@ def analyze_e16b(results_dir: str, *, n_boot: int = 10000, seed: int = 42) -> Di
             ci["comparator"] = desc
             comp["vs_static_pareto"] = ci
 
-        # vs deepsup_delta curve
-        if d["args"]["arm"] in ("tail_halt", "callable_tail") and len(deepsup_curve) >= 2:
-            ds_interp = interpolate_paired_curve(fl, deepsup_curve)
+        # vs deepsup_delta curve (matching KL vs CE regime)
+        ds_use = deepsup_curve_kl if (arm_is_kl and len(deepsup_curve_kl) >= 2) else deepsup_curve_ce
+        if d["args"]["arm"] in ("tail_halt", "callable_tail") and len(ds_use) >= 2:
+            ds_interp = interpolate_paired_curve(fl, ds_use)
             if ds_interp is not None:
                 ref_cn, desc = ds_interp
                 ci = paired_bootstrap_ci(cn, ref_cn, n_boot=n_boot, seed=seed)
@@ -428,41 +435,84 @@ def plot_pareto(results_dir: str, out_fig: str) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8), dpi=180)
     ax0, ax1 = axes
 
-    # Static frontier
-    static_names = [n for n in ("uniform_trunc_2", "uniform_trunc_3", "uniform_trunc_4", "lora_control") if n in arms]
+    qb1_path = os.path.join(results_dir, "bench", "quiet_b1_latency.json")
+    qb1 = json.load(open(qb1_path)) if os.path.exists(qb1_path) else {}
+
+    def _b1(name: str, d: dict) -> float:
+        if name in qb1 and "b1_pure_decode_ms_per_tok" in qb1[name]:
+            return float(qb1[name]["b1_pure_decode_ms_per_tok"])
+        m = d.get("decode_latency_merged")
+        if isinstance(m, dict) and "B1" in m:
+            return float(m["B1"]["ms_per_tok"])
+        return float(d["decode_latency"]["B1"]["ms_per_tok"])
+
+    has_kl = any(float(d["args"].get("distill_alpha", 0.0)) > 0.0 for d in arms.values())
+
+    # Static frontier (CE or KL)
+    static_names = sorted(
+        [n for n, d in arms.items()
+         if (d["args"]["arm"] == "uniform_trunc" and "flopmatch" not in n and "_fm" not in n and (float(d["args"].get("distill_alpha", 0.0)) > 0.0) == has_kl)
+         or ((not has_kl) and n == "lora_control")],
+        key=lambda n: arms[n]["eval"]["primary"]["active_non_readout_flops"],
+    )
     if static_names:
         xs = [arms[n]["eval"]["primary"]["active_non_readout_flops"] / 1e9 for n in static_names]
         ys = [arms[n]["eval"]["primary"]["nll"] for n in static_names]
-        ax0.plot(xs, ys, "-o", color="#334155", lw=2.0, ms=6.5, label="Static trunc / LoRA (400st)")
-        b1s = [arms[n]["decode_latency"]["B1"]["ms_per_tok"] for n in static_names]
-        ax1.plot(b1s, ys, "-o", color="#334155", lw=2.0, ms=6.5, label="Static trunc / LoRA (400st)")
+        b1s = [_b1(n, arms[n]) for n in static_names]
+        b1_ys = list(ys)
+        if has_kl:
+            for sd in arms.values():
+                bu = sd["eval"].get("base_unmodified")
+                if bu is not None and "nll" in bu:
+                    ref_fl = max(arms[n]["eval"]["primary"]["active_non_readout_flops"] for n in arms) / 1e9
+                    xs.append(ref_fl)
+                    ys.append(float(bu["nll"]))
+                    if "base" in qb1:
+                        b1s.append(float(qb1["base"]["b1_pure_decode_ms_per_tok"]))
+                        b1_ys.append(float(bu["nll"]))
+                    break
+        lbl_st = "Static trunc + base (pure KL)" if has_kl else "Static trunc / LoRA (400st)"
+        ax0.plot(xs, ys, "-o", color="#334155", lw=2.0, ms=6.5, label=lbl_st)
+        # On controlled quiet-host panel, only plot arms measured under quiet-host sweep if qb1 exists
+        if qb1:
+            q_pts = [(b1, y) for n, b1, y in zip(static_names + (["base"] if "base" in qb1 else []), b1s, b1_ys) if n in qb1]
+            if q_pts:
+                ax1.plot([p[0] for p in q_pts], [p[1] for p in q_pts], "-o", color="#334155", lw=2.0, ms=6.5, label=lbl_st)
+        else:
+            ax1.plot(b1s, b1_ys, "-o", color="#334155", lw=2.0, ms=6.5, label=lbl_st)
 
-    if "lora_control_flopmatch" in arms:
-        pr = arms["lora_control_flopmatch"]["eval"]["primary"]
-        b1 = arms["lora_control_flopmatch"]["decode_latency"]["B1"]["ms_per_tok"]
-        ax0.scatter([pr["active_non_readout_flops"] / 1e9], [pr["nll"]], marker="s", s=65, color="#0f172a", zorder=5, label="LoRA FLOP-matched (760st)")
-        ax1.scatter([b1], [pr["nll"]], marker="s", s=65, color="#0f172a", zorder=5, label="LoRA FLOP-matched (760st)")
+    for fm_name in ("lora_control_flopmatch", "uniform_trunc_3_kl_fm"):
+        if fm_name in arms:
+            pr = arms[fm_name]["eval"]["primary"]
+            ax0.scatter([pr["active_non_readout_flops"] / 1e9], [pr["nll"]], marker="s", s=65, color="#0f172a", zorder=5, label=f"{fm_name} (FLOP-matched)")
+            if (not qb1) or (fm_name in qb1):
+                ax1.scatter([_b1(fm_name, arms[fm_name])], [pr["nll"]], marker="s", s=65, color="#0f172a", zorder=5, label=f"{fm_name} (FLOP-matched)")
 
-    if "deepsup_delta" in arms:
-        dc = arms["deepsup_delta"]["eval"].get("eval_delta_curve", {})
+    ds_name = "deepsup_delta_kl" if ("deepsup_delta_kl" in arms and has_kl) else ("deepsup_delta" if "deepsup_delta" in arms else None)
+    if ds_name:
+        dc = arms[ds_name]["eval"].get("eval_delta_curve", {})
         pts = sorted(dc.values(), key=lambda e: e["active_non_readout_flops"])
         if pts:
             ax0.plot([e["active_non_readout_flops"] / 1e9 for e in pts], [e["nll"] for e in pts], "--^", color="#d97706", lw=1.6, ms=5.5, label="DeepSup + hidden-delta")
-        ec = arms["deepsup_delta"]["eval"].get("eval_entropy_curve", {})
+        ec = arms[ds_name]["eval"].get("eval_entropy_curve", {})
         epts = sorted(ec.values(), key=lambda e: e["active_non_readout_flops"])
         if epts:
             ax0.plot([e["active_non_readout_flops"] / 1e9 for e in epts], [e["nll"] for e in epts], ":v", color="#7c3aed", lw=1.6, ms=5.0, label="DeepSup + logit-entropy (ignores V-head cost)")
-        pr = arms["deepsup_delta"]["eval"]["primary"]
-        b1 = arms["deepsup_delta"]["decode_latency"]["B1"]["ms_per_tok"]
-        ax1.scatter([b1], [pr["nll"]], marker="^", s=65, color="#d97706", zorder=5, label="DeepSup + hidden-delta")
+        pr = arms[ds_name]["eval"]["primary"]
+        if (not qb1) or (ds_name in qb1):
+            ax1.scatter([_b1(ds_name, arms[ds_name])], [pr["nll"]], marker="^", s=65, color="#d97706", zorder=5, label="DeepSup + hidden-delta")
 
-    th_names = sorted([n for n, d in arms.items() if d["args"]["arm"] == "tail_halt"], key=lambda n: arms[n]["eval"]["primary"]["active_non_readout_flops"])
+    th_names = sorted(
+        [n for n, d in arms.items() if d["args"]["arm"] == "tail_halt" and (float(d["args"].get("distill_alpha", 0.0)) > 0.0) == has_kl],
+        key=lambda n: arms[n]["eval"]["primary"]["active_non_readout_flops"],
+    )
     if th_names:
         xs = [arms[n]["eval"]["primary"]["active_non_readout_flops"] / 1e9 for n in th_names]
         ys = [arms[n]["eval"]["primary"]["nll"] for n in th_names]
-        b1s = [arms[n]["decode_latency"]["B1"]["ms_per_tok"] for n in th_names]
-        ax0.plot(xs, ys, "-D", color="#2563eb", lw=2.2, ms=7, label="tail_halt (learned halting)")
-        ax1.plot(b1s, ys, "-D", color="#2563eb", lw=2.2, ms=7, label="tail_halt (learned halting)")
+        b1s = [_b1(n, arms[n]) for n in th_names]
+        lbl_th = "tail_halt (self-distilled KL)" if has_kl else "tail_halt (learned halting)"
+        ax0.plot(xs, ys, "-D", color="#2563eb", lw=2.2, ms=7, label=lbl_th)
+        ax1.plot(b1s, ys, "-D", color="#2563eb", lw=2.2, ms=7, label=lbl_th)
 
     ct_names = sorted([n for n, d in arms.items() if d["args"]["arm"] == "callable_tail"], key=lambda n: arms[n]["eval"]["primary"]["active_non_readout_flops"])
     if ct_names:
